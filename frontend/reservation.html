@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đặt Bàn – Golden Lotus</title>
+  <meta name="description" content="Đặt bàn trực tuyến tại nhà hàng Golden Lotus. Nhanh chóng, tiện lợi.">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .reservation-page {
+      padding: 100px 0 60px;
+    }
+
+    .res-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      align-items: start;
+    }
+
+    @media(max-width:768px) {
+      .res-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .res-form-card {
+      padding: 36px;
+    }
+
+    .res-info-card {
+      padding: 32px;
+    }
+
+    .page-header {
+      margin-bottom: 40px;
+    }
+
+    .page-header h1 {
+      margin-bottom: 8px;
+    }
+
+    .steps {
+      display: flex;
+      gap: 0;
+      margin-bottom: 32px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: var(--radius-md);
+      padding: 4px;
+    }
+
+    .step-item {
+      flex: 1;
+      text-align: center;
+      padding: 10px 4px;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      transition: var(--transition-fast);
+    }
+
+    .step-item.active {
+      background: rgba(240, 168, 48, 0.12);
+      color: var(--gold);
+    }
+
+    .table-status-info {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .table-status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .table-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .opening-hours {
+      margin-top: 24px;
+    }
+
+    .oh-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-glass);
+      font-size: 0.875rem;
+    }
+
+    .oh-item:last-child {
+      border: none;
+    }
+
+    .success-overlay {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .success-icon {
+      font-size: 4rem;
+      margin-bottom: 16px;
+    }
+
+    .success-id {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--gold);
+      font-family: 'Playfair Display', serif;
+    }
+  </style>
+</head>
+
+<body>
+  <nav class="navbar">
+    <a href="index.html" class="navbar-brand">
+      <span class="logo-icon">🌸</span>
+      <span class="logo-text">Golden Lotus</span>
+    </a>
+    <ul class="navbar-nav">
+      <li><a href="index.html">🍽️ Thực Đơn</a></li>
+      <li><a href="reservation.html" class="active">📅 Đặt Bàn</a></li>
+      <li><a href="loyalty.html">⭐ Loyalty</a></li>
+      <li><a href="tracking.html">📦 Đơn Hàng</a></li>
+      <li id="customer-auth-btn"><a href="login.html" class="btn btn-outline btn-sm">🔑 Đăng nhập</a></li>
+    </ul>
+  </nav>
+
+  <div class="page-wrapper">
+    <div class="reservation-page">
+      <div class="container">
+        <div class="page-header text-center">
+          <h1>📅 Đặt Bàn <span class="text-gradient">Trực Tuyến</span></h1>
+          <p class="mt-1">Điền thông tin bên dưới – chúng tôi sẽ xác nhận trong vài phút</p>
+        </div>
+
+        <div class="res-grid">
+          <!-- Form -->
+          <div class="glass res-form-card">
+            <div class="steps">
+              <div class="step-item active" id="step1">① Thông tin</div>
+              <div class="step-item" id="step2">② Xác nhận</div>
+              <div class="step-item" id="step3">③ Hoàn thành</div>
+            </div>
+
+            <!-- Form fields -->
+            <div id="form-section">
+              <div class="form-group">
+                <label class="form-label">👤 Họ và tên *</label>
+                <input type="text" class="form-control" id="cust-name" placeholder="Nguyễn Văn A">
+              </div>
+              <div class="form-group">
+                <label class="form-label">📱 Số điện thoại *</label>
+                <input type="tel" class="form-control" id="cust-phone" placeholder="0901234567">
+              </div>
+              <div class="form-group">
+                <label class="form-label">📧 Email (tùy chọn)</label>
+                <input type="email" class="form-control" id="cust-email" placeholder="example@gmail.com">
+              </div>
+              <div class="grid-2" style="gap:16px">
+                <div class="form-group">
+                  <label class="form-label">👥 Số khách *</label>
+                  <select class="form-control" id="guests">
+                    <option value="1">1 người</option>
+                    <option value="2" selected>2 người</option>
+                    <option value="3">3 người</option>
+                    <option value="4">4 người</option>
+                    <option value="6">6 người</option>
+                    <option value="8">8 người</option>
+                    <option value="10">10 người</option>
+                    <option value="12">12 người</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label">📍 Khu vực</label>
+                  <select class="form-control" id="location-pref">
+                    <option value="">Không yêu cầu</option>
+                    <option value="indoor">Trong nhà</option>
+                    <option value="outdoor">Ngoài trời</option>
+                    <option value="vip">VIP</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grid-2" style="gap:16px">
+                <div class="form-group">
+                  <label class="form-label">📅 Ngày đặt *</label>
+                  <input type="date" class="form-control" id="res-date">
+                </div>
+                <div class="form-group">
+                  <label class="form-label">🕐 Giờ đặt *</label>
+                  <select class="form-control" id="res-time">
+                    <option value="11:00">11:00</option>
+                    <option value="11:30">11:30</option>
+                    <option value="12:00">12:00</option>
+                    <option value="12:30">12:30</option>
+                    <option value="13:00">13:00</option>
+                    <option value="17:00">17:00</option>
+                    <option value="17:30">17:30</option>
+                    <option value="18:00" selected>18:00</option>
+                    <option value="18:30">18:30</option>
+                    <option value="19:00">19:00</option>
+                    <option value="19:30">19:30</option>
+                    <option value="20:00">20:00</option>
+                    <option value="20:30">20:30</option>
+                    <option value="21:00">21:00</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label class="form-label">📝 Ghi chú</label>
+                <textarea class="form-control" id="res-note" rows="3"
+                  placeholder="Sinh nhật, kỵ ăn hải sản, cần ghế em bé..."></textarea>
+              </div>
+              <button class="btn btn-gold w-100 btn-lg" onclick="submitReservation()">
+                📅 Đặt Bàn Ngay
+              </button>
+            </div>
+
+            <!-- Success section -->
+            <div class="success-overlay" id="success-section">
+              <div class="success-icon">🎉</div>
+              <h2 class="text-gradient">Đặt Bàn Thành Công!</h2>
+              <p class="mt-1 mb-3">Mã đặt bàn của bạn:</p>
+              <div class="success-id" id="res-id-display">#0000</div>
+              <p class="mt-2" style="font-size:0.875rem">Chúng tôi sẽ xác nhận qua điện thoại trong vòng 5-10 phút. Cảm
+                ơn bạn đã chọn Golden Lotus! 🌸</p>
+              <div class="flex gap-2 mt-3">
+                <a href="index.html" class="btn btn-outline">🍽️ Xem Menu</a>
+                <button class="btn btn-gold" onclick="resetForm()">📅 Đặt Bàn Khác</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Info Panel -->
+          <div>
+            <div class="glass res-info-card mb-3">
+              <h3 class="text-gold mb-3">📊 Trạng Thái Bàn</h3>
+              <div class="table-status-info">
+                <div class="table-status-row">
+                  <div class="table-dot" style="background:var(--accent-green)"></div>
+                  <span style="font-size:0.875rem">Trống – sẵn sàng phục vụ</span>
+                  <strong id="stat-available" style="margin-left:auto;color:var(--accent-green)">-</strong>
+                </div>
+                <div class="table-status-row">
+                  <div class="table-dot" style="background:var(--accent-red)"></div>
+                  <span style="font-size:0.875rem">Đang phục vụ</span>
+                  <strong id="stat-occupied" style="margin-left:auto;color:var(--accent-red)">-</strong>
+                </div>
+                <div class="table-status-row" style="margin-bottom:0">
+                  <div class="table-dot" style="background:var(--gold-light)"></div>
+                  <span style="font-size:0.875rem">Đã đặt trước</span>
+                  <strong id="stat-reserved" style="margin-left:auto;color:var(--gold)">-</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="glass res-info-card mb-3">
+              <h3 class="text-gold mb-3">⏰ Giờ Phục Vụ</h3>
+              <div class="opening-hours">
+                <div class="oh-item"><span>Thứ 2 – Thứ 5</span><span>11:00 – 22:00</span></div>
+                <div class="oh-item"><span>Thứ 6 – Thứ 7</span><span>11:00 – 23:00</span></div>
+                <div class="oh-item"><span>Chủ Nhật</span><span>10:00 – 22:00</span></div>
+              </div>
+            </div>
+
+            <div class="glass res-info-card">
+              <h3 class="text-gold mb-3">📍 Địa Chỉ</h3>
+              <p style="font-size:0.875rem;">🏠 123 Đường Nguyễn Huệ, Quận 1, TP.HCM</p>
+              <p class="mt-1" style="font-size:0.875rem;">📞 <a href="tel:02812345678" style="color:var(--gold)">028
+                  1234 5678</a></p>
+              <p class="mt-1" style="font-size:0.875rem;">✉️ hello@goldenlotus.vn</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chatbot -->
+  <button id="chatbot-toggle" title="Chat với AI Aria">🤖</button>
+  <div id="chatbot-window">
+    <div class="chatbot-header">
+      <div class="chatbot-avatar">🤖</div>
+      <div class="chatbot-info">
+        <h4>Aria – AI Trợ Lý</h4>
+        <p>● Đang hoạt động</p>
+      </div>
+      <button class="chatbot-close" id="chatbot-close">✕</button>
+    </div>
+    <div class="chatbot-messages" id="chat-messages"></div>
+    <div class="chatbot-input-area">
+      <input type="text" id="chat-input" placeholder="Nhập tin nhắn...">
+      <button class="chatbot-send" id="chat-send">➤</button>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/chatbot.js"></script>
+  <script>
+    // Set min date to today
+    document.getElementById('res-date').min = new Date().toISOString().split('T')[0];
+    document.getElementById('res-date').value = new Date().toISOString().split('T')[0];
+
+    async function loadTableStats() {
+      try {
+        const tables = await api.get('/tables');
+        document.getElementById('stat-available').textContent = tables.filter(t => t.status === 'available').length + ' bàn';
+        document.getElementById('stat-occupied').textContent = tables.filter(t => t.status === 'occupied').length + ' bàn';
+        document.getElementById('stat-reserved').textContent = tables.filter(t => t.status === 'reserved').length + ' bàn';
+      } catch (e) { }
+    }
+
+    async function submitReservation() {
+      const name = document.getElementById('cust-name').value.trim();
+      const phone = document.getElementById('cust-phone').value.trim();
+      const guests = parseInt(document.getElementById('guests').value);
+      const date = document.getElementById('res-date').value;
+      const time = document.getElementById('res-time').value;
+
+      if (!name) { showToast('Vui lòng nhập họ tên', 'error'); return; }
+      if (!phone) { showToast('Vui lòng nhập số điện thoại', 'error'); return; }
+      if (!date) { showToast('Vui lòng chọn ngày đặt bàn', 'error'); return; }
+
+      try {
+        const res = await api.post('/reservations', {
+          customer_name: name,
+          customer_phone: phone,
+          customer_email: document.getElementById('cust-email').value || null,
+          guests,
+          date,
+          time,
+          note: document.getElementById('res-note').value || null
+        });
+
+        document.getElementById('step1').classList.remove('active');
+        document.getElementById('step2').classList.remove('active');
+        document.getElementById('step3').classList.add('active');
+        document.getElementById('form-section').style.display = 'none';
+        const success = document.getElementById('success-section');
+        success.style.display = 'flex';
+        document.getElementById('res-id-display').textContent = '#' + String(res.id).padStart(4, '0');
+      } catch (e) {
+        showToast('Lỗi đặt bàn: ' + e.message, 'error');
+      }
+    }
+
+    function resetForm() {
+      document.getElementById('step3').classList.remove('active');
+      document.getElementById('step1').classList.add('active');
+      document.getElementById('form-section').style.display = 'block';
+      document.getElementById('success-section').style.display = 'none';
+      document.getElementById('cust-name').value = '';
+      document.getElementById('cust-phone').value = '';
+      document.getElementById('cust-email').value = '';
+      document.getElementById('res-note').value = '';
+    }
+
+    loadTableStats();
+  </script>
+</body>
+
+</html>

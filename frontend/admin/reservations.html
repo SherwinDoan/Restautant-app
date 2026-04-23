@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quan Ly Dat Ban - Admin</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-layout{display:flex;min-height:100vh;padding-top:80px}
+    .admin-sidebar{width:240px;flex-shrink:0;background:rgba(10,10,18,.95);border-right:1px solid var(--border-glass);padding:24px 0;position:fixed;top:80px;bottom:0;left:0;overflow-y:auto;z-index:100}
+    .sidebar-section{padding:8px 16px 4px;font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+    .sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 20px;color:var(--text-secondary);text-decoration:none;font-size:.875rem;font-weight:500;transition:var(--transition-fast);border-left:2px solid transparent;margin:2px 0}
+    .sidebar-item:hover,.sidebar-item.active{color:var(--gold);background:rgba(240,168,48,.08);border-left-color:var(--gold)}
+    .admin-main{margin-left:240px;flex:1;padding:32px}
+    .res-table{width:100%;border-collapse:collapse}
+    .res-table th{text-align:left;padding:10px 14px;font-size:.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border-glass)}
+    .res-table td{padding:12px 14px;font-size:.875rem;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}
+    .res-table tr:hover td{background:rgba(255,255,255,.02)}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="../index.html" class="navbar-brand"><span class="logo-icon">&#127800;</span><span class="logo-text">Golden Lotus</span></a>
+    <ul class="navbar-nav">
+      <li><span id="admin-name-display" style="color:var(--gold);font-weight:600;padding:8px 16px">Admin</span></li>
+      <li><button class="btn btn-outline btn-sm" onclick="adminLogout()">Dang xuat</button></li>
+    </ul>
+  </nav>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+    </aside>
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+        <div><h1>&#128197; Quan Ly Dat Ban</h1><p>Xem, xac nhan va quan ly dat ban</p></div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <input type="date" class="form-control" id="date-filter" style="width:auto" onchange="loadReservations()">
+          <select class="form-control" id="status-filter" style="width:auto" onchange="loadReservations()">
+            <option value="">Tat ca</option>
+            <option value="pending">Cho xac nhan</option>
+            <option value="confirmed">Da xac nhan</option>
+            <option value="cancelled">Da huy</option>
+            <option value="completed">Hoan thanh</option>
+          </select>
+          <button class="btn btn-outline" onclick="loadReservations()">&#128260;</button>
+        </div>
+      </div>
+      <div class="glass" style="padding:0;overflow:hidden">
+        <div style="overflow-x:auto">
+          <table class="res-table">
+            <thead><tr><th>Ma</th><th>Khach hang</th><th>SDT</th><th>Ngay &amp; Gio</th><th>So khach</th><th>Ban</th><th>Trang thai</th><th>Ghi chu</th><th>Hanh dong</th></tr></thead>
+            <tbody id="res-tbody"><tr><td colspan="9" style="text-align:center;padding:40px"><div class="spinner" style="margin:0 auto"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdminAuth();
+    document.getElementById('date-filter').value = new Date().toISOString().split('T')[0];
+    async function loadReservations() {
+      const status = document.getElementById('status-filter').value;
+      const date = document.getElementById('date-filter').value;
+      let url = '/reservations?';
+      if (status) url += 'status='+status+'&';
+      if (date) url += 'date='+date;
+      try {
+        const res = await api.get(url);
+        document.getElementById('res-tbody').innerHTML = res.length ? res.map(r=>`
+          <tr>
+            <td><strong>#${String(r.id).padStart(4,'0')}</strong></td>
+            <td style="font-weight:600">${r.customer_name}</td>
+            <td><a href="tel:${r.customer_phone}" style="color:var(--gold)">${r.customer_phone}</a></td>
+            <td>${r.date} ${r.time}</td>
+            <td>${r.guests} nguoi</td>
+            <td>${r.table_id ? 'Ban '+r.table_id : '<span style="color:var(--text-muted)">Chua phan</span>'}</td>
+            <td>${getStatusBadge(r.status)}</td>
+            <td style="color:var(--text-muted);max-width:150px;font-size:.8rem">${r.note||'-'}</td>
+            <td>
+              <div style="display:flex;gap:6px">
+                ${r.status==='pending'?`<button class="btn btn-success btn-sm" onclick="updateRes(${r.id},'confirmed')">Xac nhan</button>`:''}
+                ${['pending','confirmed'].includes(r.status)?`<button class="btn btn-danger btn-sm" onclick="updateRes(${r.id},'cancelled')">Huy</button>`:''}
+                ${r.status==='confirmed'?`<button class="btn btn-gold btn-sm" onclick="updateRes(${r.id},'completed')">Hoan thanh</button>`:''}
+              </div>
+            </td>
+          </tr>`).join('')
+          : `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">&#128197;</div><p>Khong co dat ban</p></div></td></tr>`;
+      } catch(e) {
+        document.getElementById('res-tbody').innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--accent-red);padding:30px">Khong the tai du lieu</td></tr>`;
+      }
+    }
+    async function updateRes(id, status) {
+      try {
+        await api.patch('/reservations/'+id+'/status', {status});
+        showToast('Cap nhat thanh cong','success');
+        loadReservations();
+      } catch(e) { showToast('Loi: '+e.message,'error'); }
+    }
+    loadReservations();
+    setInterval(loadReservations, 30000);
+  </script>
+</body>
+</html>
+
+

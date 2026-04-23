@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quan Ly Don Hang - Admin</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-layout{display:flex;min-height:100vh;padding-top:80px}
+    .admin-sidebar{width:240px;flex-shrink:0;background:rgba(10,10,18,0.95);border-right:1px solid var(--border-glass);padding:24px 0;position:fixed;top:80px;bottom:0;left:0;overflow-y:auto;z-index:100}
+    .sidebar-section{padding:8px 16px 4px;font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+    .sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 20px;color:var(--text-secondary);text-decoration:none;font-size:.875rem;font-weight:500;transition:var(--transition-fast);border-left:2px solid transparent;margin:2px 0}
+    .sidebar-item:hover,.sidebar-item.active{color:var(--gold);background:rgba(240,168,48,0.08);border-left-color:var(--gold)}
+    .admin-main{margin-left:240px;flex:1;padding:32px}
+    .orders-table{width:100%;border-collapse:collapse}
+    .orders-table th{text-align:left;padding:10px 14px;font-size:.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border-glass)}
+    .orders-table td{padding:12px 14px;font-size:.875rem;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}
+    .orders-table tr:hover td{background:rgba(255,255,255,.02)}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(10px);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px}
+    .modal{background:rgba(18,18,28,.99);border:1px solid var(--border-glass);border-radius:var(--radius-xl);padding:32px;max-width:520px;width:100%}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="../index.html" class="navbar-brand"><span class="logo-icon">&#127800;</span><span class="logo-text">Golden Lotus</span></a>
+    <ul class="navbar-nav">
+      <li><span id="admin-name-display" style="color:var(--gold);font-weight:600;padding:8px 16px">Admin</span></li>
+      <li><button class="btn btn-outline btn-sm" onclick="adminLogout()">Dang xuat</button></li>
+    </ul>
+  </nav>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+    </aside>
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+        <div><h1>&#128203; Quan Ly Don Hang</h1><p>Xem va cap nhat trang thai tat ca don hang</p></div>
+      </div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:24px;align-items:center">
+        <select class="form-control" id="status-filter" style="width:auto;padding:9px 16px" onchange="loadOrders()">
+          <option value="">Tat ca trang thai</option>
+          <option value="pending">Cho xac nhan</option>
+          <option value="confirmed">Da xac nhan</option>
+          <option value="preparing">Dang che bien</option>
+          <option value="served">Da phuc vu</option>
+          <option value="paid">Da thanh toan</option>
+          <option value="cancelled">Da huy</option>
+        </select>
+        <button class="btn btn-outline" onclick="loadOrders()">&#128260; Lam moi</button>
+        <div id="order-count" style="margin-left:auto;color:var(--text-muted);font-size:.875rem"></div>
+      </div>
+      <div class="glass" style="padding:0;overflow:hidden">
+        <div style="overflow-x:auto">
+          <table class="orders-table">
+            <thead><tr><th>Ma don</th><th>Khach hang</th><th>Ban</th><th>Hinh thuc</th><th>Mon an</th><th>Tong tien</th><th>Trang thai</th><th>Thoi gian</th><th>Hanh dong</th></tr></thead>
+            <tbody id="orders-tbody"><tr><td colspan="9" style="text-align:center;padding:40px"><div class="spinner" style="margin:0 auto"></div></td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+  <div id="detail-modal" class="modal-overlay d-none">
+    <div class="modal">
+      <div class="flex-between mb-3"><h3 id="modal-order-title">Chi tiet don</h3><button class="btn btn-outline btn-sm" onclick="closeModal()">X</button></div>
+      <div id="modal-body"></div>
+      <div class="divider"></div>
+      <div id="status-buttons" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"></div>
+    </div>
+  </div>
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdminAuth();
+    let currentOrderId = null;
+    const STATUS_FLOW = {pending:['confirmed','cancelled'],confirmed:['preparing','cancelled'],preparing:['served'],served:['paid'],paid:[],cancelled:[]};
+    const STATUS_LABELS = {pending:'Cho',confirmed:'Xac nhan',preparing:'Che bien',served:'Phuc vu',paid:'Thanh toan',cancelled:'Huy'};
+
+    async function loadOrders() {
+      const status = document.getElementById('status-filter').value;
+      const url = '/orders' + (status ? '?status='+status : '');
+      try {
+        const orders = await api.get(url);
+        document.getElementById('order-count').textContent = orders.length + ' don';
+        document.getElementById('orders-tbody').innerHTML = orders.length ? orders.map(o=> {
+          const isOnline = o.note && o.note.includes('[Online/Giao hàng]');
+          const typeBadge = isOnline ? '<span class="status-badge" style="background:rgba(116,192,252,0.1);color:#74c0fc">Online</span>' : '<span class="status-badge" style="background:rgba(240,168,48,0.1);color:#f0a830">Tại chỗ</span>';
+          return `
+          <tr>
+            <td><strong>#${String(o.id).padStart(4,'0')}</strong></td>
+            <td>${o.customer_name||'Khach vang lai'}</td>
+            <td>${o.table_id ? 'Ban '+o.table_id : '-'}</td>
+            <td>${typeBadge}</td>
+            <td style="color:var(--text-muted)">${o.items?.length||0} mon</td>
+            <td class="text-gold" style="font-weight:700">${formatPrice(o.total)}</td>
+            <td>${getStatusBadge(o.status)}</td>
+            <td style="color:var(--text-muted);font-size:.8rem">${formatDate(o.created_at)}</td>
+            <td><button class="btn btn-outline btn-sm" onclick="viewOrder(${o.id})">Chi tiet</button></td>
+          </tr>`;
+        }).join('') : `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">&#128203;</div><p>Khong co don hang</p></div></td></tr>`;
+      } catch(e) {
+        document.getElementById('orders-tbody').innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--accent-red);padding:30px">Khong the tai du lieu</td></tr>`;
+      }
+    }
+
+    async function viewOrder(id) {
+      currentOrderId = id;
+      try {
+        const o = await api.get('/orders/'+id);
+        document.getElementById('modal-order-title').textContent = 'Don hang #'+String(id).padStart(4,'0');
+        document.getElementById('modal-body').innerHTML = `
+          <div class="grid-2 mb-2">
+            <div><div style="font-size:.8rem;color:var(--text-muted)">Khach hang</div><div style="font-weight:600">${o.customer_name||'Khach vang lai'}</div></div>
+            <div><div style="font-size:.8rem;color:var(--text-muted)">Ban</div><div style="font-weight:600">${o.table_id ? 'Ban '+o.table_id : 'Mang ve'}</div></div>
+          </div>
+          <div style="background:rgba(255,255,255,.04);border-radius:var(--radius-md);padding:16px;margin-bottom:16px">
+            ${o.items.map(item=>`<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:.875rem;border-bottom:1px solid rgba(255,255,255,.04)"><span>${item.menu_item?.name||'Mon an'} x ${item.quantity}</span><span style="color:var(--gold)">${formatPrice(item.price*item.quantity)}</span></div>`).join('')}
+            <div style="display:flex;justify-content:space-between;padding:10px 0 0;font-weight:700"><span>Tong cong</span><span style="color:var(--gold)">${formatPrice(o.total)}</span></div>
+          </div>`;
+        const next = STATUS_FLOW[o.status]||[];
+        document.getElementById('status-buttons').innerHTML = next.map(s=>`<button class="btn ${s==='cancelled'?'btn-danger':s==='paid'?'btn-success':'btn-gold'}" onclick="updateStatus('${s}')">${STATUS_LABELS[s]}</button>`).join('');
+        document.getElementById('detail-modal').classList.remove('d-none');
+      } catch(e) { showToast('Khong the tai chi tiet don','error'); }
+    }
+
+    async function updateStatus(status) {
+      if (!currentOrderId) return;
+      try {
+        await api.patch('/orders/'+currentOrderId+'/status', {status});
+        showToast('Cap nhat thanh cong','success');
+        closeModal(); loadOrders();
+      } catch(e) { showToast('Loi: '+e.message,'error'); }
+    }
+
+    function closeModal() { document.getElementById('detail-modal').classList.add('d-none'); }
+    document.getElementById('detail-modal').addEventListener('click', e=>{ if(e.target===e.currentTarget) closeModal(); });
+    loadOrders();
+    setInterval(loadOrders, 20000);
+  </script>
+</body>
+</html>
+
+

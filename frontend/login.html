@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đăng Nhập / Đăng Ký – Golden Lotus</title>
+  <meta name="description" content="Đăng nhập hoặc đăng ký tài khoản khách hàng Golden Lotus">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body { display:flex; align-items:center; justify-content:center; min-height:100vh; }
+    .login-wrap { width:100%; max-width:480px; padding:24px; }
+    .login-card { padding:48px 40px; }
+    .login-icon { font-size:3rem; text-align:center; margin-bottom:8px; }
+    .tabs { display:flex; background:rgba(255,255,255,0.04); border-radius:var(--radius-md); padding:4px; margin-bottom:32px; }
+    .tab {
+      flex:1; text-align:center; padding:10px; border-radius:var(--radius-sm);
+      cursor:pointer; font-size:0.9rem; font-weight:600; color:var(--text-muted);
+      transition:var(--transition-fast);
+    }
+    .tab.active { background:rgba(240,168,48,0.15); color:var(--gold); }
+    .form-panel { display:none; }
+    .form-panel.active { display:block; }
+  </style>
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="glass login-card">
+      <div class="login-icon">🌸</div>
+      <h2 style="text-align:center;margin-bottom:4px">Golden Lotus</h2>
+      <p style="text-align:center;color:var(--text-muted);font-size:0.875rem;margin-bottom:28px">Tài khoản khách hàng</p>
+
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab('login')">🔑 Đăng Nhập</div>
+        <div class="tab" onclick="switchTab('register')">✨ Đăng Ký</div>
+      </div>
+
+      <!-- Login Panel -->
+      <div id="login-panel" class="form-panel active">
+        <div class="form-group">
+          <label class="form-label">📱 Số điện thoại hoặc Tên đăng nhập</label>
+          <input type="text" class="form-control" id="login-phone" placeholder="VD: 0901234567 hoặc nv_lan">
+        </div>
+        <div class="form-group">
+          <label class="form-label">🔒 Mật khẩu</label>
+          <input type="password" class="form-control" id="login-pass" placeholder="••••••••">
+        </div>
+        <div id="login-error" style="color:var(--accent-red);font-size:0.875rem;margin-bottom:16px;display:none"></div>
+        <button class="btn btn-gold w-100 btn-lg" onclick="doLogin()">🔑 Đăng Nhập</button>
+      </div>
+
+      <!-- Register Panel -->
+      <div id="register-panel" class="form-panel">
+        <div class="form-group">
+          <label class="form-label">👤 Họ và tên *</label>
+          <input type="text" class="form-control" id="reg-name" placeholder="Nguyễn Văn A">
+        </div>
+        <div class="form-group">
+          <label class="form-label">📱 Số điện thoại *</label>
+          <input type="tel" class="form-control" id="reg-phone" placeholder="0901234567">
+        </div>
+        <div class="form-group">
+          <label class="form-label">📧 Email (tùy chọn)</label>
+          <input type="email" class="form-control" id="reg-email" placeholder="example@gmail.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">🔒 Mật khẩu *</label>
+          <input type="password" class="form-control" id="reg-pass" placeholder="Ít nhất 6 ký tự">
+        </div>
+        <div id="reg-error" style="color:var(--accent-red);font-size:0.875rem;margin-bottom:16px;display:none"></div>
+        <button class="btn btn-gold w-100 btn-lg" onclick="doRegister()">✨ Tạo Tài Khoản</button>
+      </div>
+
+      <div style="text-align:center;margin-top:24px;display:flex;flex-direction:column;gap:12px">
+        <a href="index.html" style="color:var(--text-muted);font-size:0.85rem;text-decoration:none">
+          ← Quay về trang chủ (không cần đăng nhập)
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    // If already logged in to any role, redirect appropriately
+    // BUT only on page load, not when user explicitly comes to login page
+    const urlParams = new URLSearchParams(window.location.search);
+    const forceLogin = urlParams.get('force') === 'true' || urlParams.get('logout') === 'true';
+    
+    if (!forceLogin) {
+      // Validate token role from JWT payload before redirecting
+      function getRoleFromToken(token) {
+        try { return JSON.parse(atob(token.split('.')[1])).role || null; } catch(e) { return null; }
+      }
+      function isTokenValid(token) {
+        try { const p=JSON.parse(atob(token.split('.')[1])); return !p.exp || Date.now()/1000 < p.exp; } catch(e) { return false; }
+      }
+      const adminTok = sessionStorage.getItem('admin_token');
+      const whTok    = sessionStorage.getItem('warehouse_token');
+      const staffTok = sessionStorage.getItem('staff_token');
+      // Only redirect staff/admin/warehouse if token is valid – never auto-redirect customer
+      if (adminTok && isTokenValid(adminTok) && getRoleFromToken(adminTok) === 'admin') {
+        window.location.href = 'admin/index.html';
+      } else if (whTok && isTokenValid(whTok) && getRoleFromToken(whTok) === 'warehouse') {
+        window.location.href = 'warehouse/index.html';
+      } else if (staffTok && isTokenValid(staffTok) && getRoleFromToken(staffTok) === 'staff') {
+        window.location.href = 'staff.html';
+      }
+      // Customer có thể tự vào login.html bất cứ lúc nào – không auto-redirect
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (i===0 && tab==='login') || (i===1 && tab==='register')));
+      document.getElementById('login-panel').classList.toggle('active', tab==='login');
+      document.getElementById('register-panel').classList.toggle('active', tab==='register');
+    }
+
+    async function doLogin() {
+      const identifier = document.getElementById('login-phone').value.trim();
+      const password = document.getElementById('login-pass').value;
+      const errEl = document.getElementById('login-error');
+      errEl.style.display = 'none';
+      if (!identifier || !password) { errEl.textContent = '❌ Vui lòng điền đầy đủ thông tin'; errEl.style.display = 'block'; return; }
+      
+      // Clear old localStorage tokens (for cleanup, in case user had old login)
+      localStorage.removeItem('admin_token'); localStorage.removeItem('admin_name');
+      localStorage.removeItem('staff_token'); localStorage.removeItem('staff_name'); localStorage.removeItem('staff_emp_id');
+      localStorage.removeItem('customer_token'); localStorage.removeItem('customer_name'); localStorage.removeItem('customer_phone');
+      localStorage.removeItem('warehouse_token'); localStorage.removeItem('warehouse_name'); localStorage.removeItem('warehouse_emp_id');
+      
+      try {
+        const res = await api.post('/auth/unified-login', { identifier, password });
+        
+        // Xóa toàn bộ token cũ của tất cả role
+        sessionStorage.removeItem('customer_token'); sessionStorage.removeItem('customer_name'); sessionStorage.removeItem('customer_phone');
+        sessionStorage.removeItem('staff_token'); sessionStorage.removeItem('staff_name'); sessionStorage.removeItem('staff_emp_id');
+        sessionStorage.removeItem('admin_token'); sessionStorage.removeItem('admin_name');
+        sessionStorage.removeItem('warehouse_token'); sessionStorage.removeItem('warehouse_name'); sessionStorage.removeItem('warehouse_emp_id');
+
+        // Save token and route based on role
+        if (res.role === 'admin') {
+          sessionStorage.setItem('admin_token', res.access_token);
+          sessionStorage.setItem('admin_name', res.name);
+          showToast(`✅ Xin chào hệ thống quản trị, ${res.name}!`, 'success', 2000);
+          setTimeout(() => window.location.href = 'admin/index.html', 1000);
+        } else if (res.role === 'warehouse') {
+          sessionStorage.setItem('warehouse_token', res.access_token);
+          sessionStorage.setItem('warehouse_name', res.name);
+          sessionStorage.setItem('warehouse_emp_id', res.emp_id);
+          showToast(`✅ Chào mừng ${res.name}! Đang chuyển sang quản lý kho...`, 'success', 2000);
+          setTimeout(() => window.location.href = 'warehouse/index.html', 1000);
+        } else if (res.role === 'staff') {
+          sessionStorage.setItem('staff_token', res.access_token);
+          sessionStorage.setItem('staff_name', res.name);
+          sessionStorage.setItem('staff_emp_id', res.emp_id);
+          showToast(`✅ Chào ca làm việc, ${res.name}!`, 'success', 2000);
+          setTimeout(() => window.location.href = 'staff.html', 1000);
+        } else {
+          // Customer
+          sessionStorage.setItem('customer_token', res.access_token);
+          sessionStorage.setItem('customer_name', res.name);
+          sessionStorage.setItem('customer_phone', res.phone);
+          showToast(`✅ Chào mừng ${res.name}!`, 'success', 2000);
+          const redirect = new URLSearchParams(window.location.search).get('redirect') || 'index.html';
+          setTimeout(() => window.location.href = redirect, 1000);
+        }
+      } catch(e) {
+        errEl.textContent = '❌ ' + (e.message || 'Sai thông tin đăng nhập');
+        errEl.style.display = 'block';
+      }
+    }
+
+    async function doRegister() {
+      const name = document.getElementById('reg-name').value.trim();
+      const phone = document.getElementById('reg-phone').value.trim();
+      const email = document.getElementById('reg-email').value.trim();
+      const password = document.getElementById('reg-pass').value;
+      const errEl = document.getElementById('reg-error');
+      errEl.style.display = 'none';
+      if (!name || !phone || !password) { errEl.textContent = '❌ Vui lòng điền đầy đủ thông tin bắt buộc'; errEl.style.display = 'block'; return; }
+      if (password.length < 6) { errEl.textContent = '❌ Mật khẩu phải có ít nhất 6 ký tự'; errEl.style.display = 'block'; return; }
+      try {
+        const res = await api.post('/auth/customer/register', { full_name: name, phone, email: email || null, password });
+        sessionStorage.setItem('customer_token', res.access_token);
+        sessionStorage.setItem('customer_name', res.name);
+        sessionStorage.setItem('customer_phone', res.phone || phone);
+        showToast(`🎉 Đăng ký thành công! Chào mừng ${res.name}!`, 'success', 2500);
+        setTimeout(() => window.location.href = 'index.html', 1500);
+      } catch(e) {
+        errEl.textContent = '❌ ' + e.message;
+        errEl.style.display = 'block';
+      }
+    }
+
+    // Enter key support
+    ['login-phone','login-pass'].forEach(id => {
+      document.getElementById(id)?.addEventListener('keydown', e => { if(e.key==='Enter') doLogin(); });
+    });
+    ['reg-name','reg-phone','reg-email','reg-pass'].forEach(id => {
+      document.getElementById(id)?.addEventListener('keydown', e => { if(e.key==='Enter') doRegister(); });
+    });
+  </script>
+</body>
+</html>

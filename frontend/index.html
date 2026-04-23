@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nhà Hàng Golden Lotus – Thực Đơn & Đặt Bàn</title>
+  <meta name="description" content="Nhà hàng Golden Lotus – Ẩm thực Việt Nam tinh tế. Xem thực đơn, đặt bàn và gọi món trực tuyến.">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* Hero Section */
+    .hero {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🍽️</text></svg>') center/300px no-repeat;
+      opacity: 0.03;
+    }
+    .hero-content { position: relative; z-index: 1; }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 20px;
+      background: rgba(240,168,48,0.12);
+      border: 1px solid rgba(240,168,48,0.25);
+      border-radius: 50px;
+      color: var(--gold); font-size: 0.85rem; font-weight: 600;
+      margin-bottom: 24px;
+      letter-spacing: 1px; text-transform: uppercase;
+    }
+    .hero h1 { margin-bottom: 20px; }
+    .hero p { font-size: 1.15rem; max-width: 560px; margin: 0 auto 36px; }
+    .hero-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+    .scroll-indicator {
+      position: absolute; bottom: 40px; left: 50%;
+      transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+      color: var(--text-muted); font-size: 0.8rem;
+    }
+    .scroll-dot {
+      width: 6px; height: 6px;
+      background: var(--gold); border-radius: 50%;
+      animation: scrollBounce 1.5s infinite;
+    }
+    @keyframes scrollBounce {
+      0%, 100% { transform: translateY(0); opacity: 1; }
+      50% { transform: translateY(6px); opacity: 0.4; }
+    }
+
+    /* Filter tabs */
+    .filter-tabs {
+      display: flex; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 36px;
+    }
+    .filter-tab {
+      padding: 9px 20px;
+      border-radius: 50px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      color: var(--text-secondary);
+      font-size: 0.875rem; font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+    .filter-tab.active, .filter-tab:hover {
+      background: rgba(240,168,48,0.12);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Search bar */
+    .search-box {
+      position: relative; max-width: 400px;
+      margin-bottom: 36px;
+    }
+    .search-box input {
+      width: 100%; padding: 12px 20px 12px 44px;
+      background: var(--bg-card); border: 1px solid var(--border-glass);
+      border-radius: 50px; color: var(--text-primary);
+      font-family: 'Inter', sans-serif; font-size: 0.95rem;
+      outline: none; transition: var(--transition-fast);
+    }
+    .search-box input:focus { border-color: var(--gold); }
+    .search-box .search-icon {
+      position: absolute; left: 16px; top: 50%;
+      transform: translateY(-50%); color: var(--text-muted); font-size: 1rem;
+    }
+
+    /* Menu cards */
+    .menu-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      transition: var(--transition);
+      cursor: pointer;
+    }
+    .menu-card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-glow), var(--shadow-card);
+    }
+    .menu-card-img {
+      height: 160px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 4rem;
+      background: linear-gradient(135deg, rgba(240,168,48,0.08), rgba(116,192,252,0.05));
+      position: relative; overflow: hidden;
+    }
+    .menu-card-img::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(to bottom, transparent 60%, rgba(10,10,15,0.8));
+    }
+    .menu-card-body { padding: 16px; }
+    .menu-card-name { font-size: 1rem; font-weight: 700; margin-bottom: 6px; font-family: 'Inter', sans-serif; }
+    .menu-card-desc { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4; }
+    .menu-card-footer { display: flex; align-items: center; justify-content: space-between; }
+    .menu-card-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+    .tag {
+      font-size: 0.7rem; padding: 2px 8px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 50px; color: var(--text-muted);
+    }
+    .tag.spicy   { color: var(--accent-red); background: rgba(255,107,107,0.08); }
+    .tag.bestseller { color: var(--gold); background: rgba(240,168,48,0.1); }
+    .tag.healthy { color: var(--accent-green); background: rgba(81,207,102,0.08); }
+
+    .btn-add-cart {
+      width: 34px; height: 34px;
+      background: var(--gradient-gold);
+      border: none; border-radius: 50%;
+      color: #1a1000; font-size: 1.2rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: var(--transition);
+      flex-shrink: 0;
+    }
+    .btn-add-cart:hover { transform: scale(1.15); box-shadow: 0 4px 15px rgba(240,168,48,0.4); }
+    .btn-add-cart:disabled { opacity: 0.35; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+    /* Out of stock overlay */
+    .menu-card.sold-out { cursor: default; }
+    .menu-card.sold-out:hover { transform: none; box-shadow: none; border-color: var(--border-glass); }
+    .sold-out-overlay {
+      position: absolute; inset: 0;
+      background: rgba(0,0,0,0.72);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; z-index: 2;
+      border-radius: inherit;
+    }
+    .sold-out-label {
+      color: #ff8a80; font-weight: 700; font-size: 0.85rem; text-align: center;
+      padding: 6px 12px;
+      background: rgba(192,57,43,0.25);
+      border: 1px solid rgba(255,100,80,0.4);
+      border-radius: 50px;
+    }
+
+    /* Cart Sidebar */
+    .cart-sidebar {
+      position: fixed; right: 0; top: 80px; bottom: 0;
+      width: 340px;
+      background: rgba(12,12,20,0.97);
+      backdrop-filter: blur(30px);
+      border-left: 1px solid var(--border-glass);
+      z-index: 900;
+      display: flex; flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+    }
+    .cart-sidebar.open { transform: translateX(0); }
+    .cart-header {
+      padding: 20px;
+      border-bottom: 1px solid var(--border-glass);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .cart-header h3 { font-family: 'Inter', sans-serif; font-size: 1rem; font-weight: 700; }
+    .cart-items { flex: 1; overflow-y: auto; padding: 16px; }
+    .cart-item {
+      display: flex; gap: 12px; align-items: center;
+      padding: 12px; border-radius: var(--radius-md);
+      background: rgba(255,255,255,0.04);
+      margin-bottom: 10px;
+    }
+    .cart-item-emoji { font-size: 1.5rem; }
+    .cart-item-info { flex: 1; }
+    .cart-item-name { font-size: 0.875rem; font-weight: 600; }
+    .cart-item-price { font-size: 0.8rem; color: var(--gold); }
+    .cart-qty {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .cart-qty button {
+      width: 26px; height: 26px;
+      border-radius: 50%; border: 1px solid var(--border-glass);
+      background: rgba(255,255,255,0.06); color: var(--text-primary);
+      cursor: pointer; font-size: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: var(--transition-fast);
+    }
+    .cart-qty button:hover { border-color: var(--gold); color: var(--gold); }
+    .cart-qty span { font-size: 0.9rem; font-weight: 600; min-width: 20px; text-align: center; }
+    .cart-footer {
+      padding: 20px;
+      border-top: 1px solid var(--border-glass);
+    }
+    .cart-total {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px;
+    }
+    .cart-badge {
+      position: absolute; top: -6px; right: -6px;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: var(--accent-red); color: white;
+      font-size: 0.7rem; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .cart-toggle {
+      position: fixed; bottom: 100px; right: 28px;
+      background: rgba(20,20,30,0.95); border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      padding: 12px 20px; cursor: pointer;
+      display: flex; align-items: center; gap: 10px;
+      color: var(--text-primary); font-size: 0.9rem; font-weight: 600;
+      box-shadow: var(--shadow-card); z-index: 800;
+      transition: var(--transition);
+    }
+    .cart-toggle:hover { border-color: var(--gold); }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.75); backdrop-filter: blur(10px);
+      z-index: 2000; display: flex; align-items: center; justify-content: center;
+      padding: 20px; animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .modal {
+      background: rgba(18,18,28,0.99);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-xl);
+      padding: 32px;
+      max-width: 480px; width: 100%;
+      box-shadow: var(--shadow-strong);
+      animation: modalIn 0.3s cubic-bezier(0.4,0,0.2,1);
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.9) translateY(20px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal h3 { margin-bottom: 20px; font-size: 1.3rem; }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar">
+    <a href="index.html" class="navbar-brand">
+      <span class="logo-icon">🌸</span>
+      <span class="logo-text">Golden Lotus</span>
+    </a>
+    <ul class="navbar-nav">
+      <li><a href="index.html" class="active">🍽️ Thực Đơn</a></li>
+      <li><a href="reservation.html">📅 Đặt Bàn</a></li>
+      <li><a href="loyalty.html">⭐ Loyalty</a></li>
+      <li><a href="tracking.html">📦 Đơn Hàng</a></li>
+      <li id="customer-auth-btn"><a href="login.html" class="btn btn-outline btn-sm">🔑 Đăng nhập</a></li>
+    </ul>
+  </nav>
+
+  <!-- Full Restaurant Banner (hidden by default) -->
+  <div id="full-restaurant-banner" style="display:none;position:fixed;top:80px;left:0;right:0;z-index:500;background:linear-gradient(135deg,#c0392b,#922b21);color:#fff;text-align:center;padding:14px 24px;font-size:1rem;font-weight:600;box-shadow:0 4px 20px rgba(192,57,43,0.5);animation:slideDown 0.4s ease">
+    🚫 Nhà hàng hiện đã <strong>hết bàn trống</strong> — Vui lòng quay lại sau hoặc <a href="reservation.html" style="color:#ffe08a;font-weight:700;text-decoration:underline">đặt bàn trước</a>
+  </div>
+  <style>
+    @keyframes slideDown { from { transform:translateY(-100%); opacity:0; } to { transform:translateY(0); opacity:1; } }
+    .restaurant-full .btn-add-cart { opacity:0.35; cursor:not-allowed; pointer-events:none; }
+    .restaurant-full .menu-card { cursor:default; }
+    .restaurant-full .menu-card:hover { transform:none; box-shadow:none; }
+  </style>
+
+  <div class="page-wrapper">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-content container">
+        <div class="hero-badge" id="availability-badge">✨ Chào mừng đến Golden Lotus</div>
+        <h1>Ẩm Thực Việt Nam<br><span class="text-gradient">Tinh Tế & Hiện Đại</span></h1>
+        <p>Trải nghiệm hương vị ẩm thực Việt Nam đặc sắc trong không gian sang trọng. Đặt bàn, gọi món dễ dàng – phục vụ tận tâm.</p>
+        <div class="hero-actions">
+          <a href="#menu" class="btn btn-gold btn-lg">🍽️ Xem Thực Đơn</a>
+          <a href="reservation.html" class="btn btn-outline btn-lg">📅 Đặt Bàn</a>
+        </div>
+      </div>
+      <div class="scroll-indicator">
+        <span>Cuộn để khám phá</span>
+        <div class="scroll-dot"></div>
+      </div>
+    </section>
+
+    <!-- Menu Section -->
+    <section id="menu" class="section">
+      <div class="container">
+        <div class="flex-between mb-3">
+          <div>
+            <h2>🍽️ Thực Đơn</h2>
+            <p class="mt-1">Khám phá hơn 20 món ăn đặc sắc</p>
+          </div>
+          <button class="btn btn-gold" onclick="openOrderModal()">
+            🛒 Xem Giỏ Hàng <span id="cart-count-badge" style="background:rgba(0,0,0,0.3);border-radius:50px;padding:1px 8px;margin-left:4px">0</span>
+          </button>
+        </div>
+
+        <!-- Search & Filter -->
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input type="text" id="search-input" placeholder="Tìm kiếm món ăn..." oninput="filterMenu()">
+        </div>
+
+        <div class="filter-tabs" id="category-tabs">
+          <button class="filter-tab active" data-cat="all" onclick="filterByCategory(this, 'all')">🌟 Tất cả</button>
+        </div>
+
+        <div id="menu-grid" class="grid-auto">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" style="padding-top:0">
+      <div class="container">
+        <div class="grid-3" style="gap:24px">
+          <div class="glass" style="padding:28px;text-align:center">
+            <div style="font-size:2.5rem;margin-bottom:16px">🤖</div>
+            <h3 class="text-gold">AI Tư Vấn Thông Minh</h3>
+            <p class="mt-1">Trợ lý AI Aria sẵn sàng gợi ý món phù hợp với khẩu vị và ngân sách của bạn</p>
+          </div>
+          <div class="glass" style="padding:28px;text-align:center">
+            <div style="font-size:2.5rem;margin-bottom:16px">⚡</div>
+            <h3 class="text-gold">Đặt Bàn & Gọi Món</h3>
+            <p class="mt-1">Đặt bàn, gọi món trực tuyến nhanh chóng. Theo dõi đơn hàng theo thời gian thực</p>
+          </div>
+          <div class="glass" style="padding:28px;text-align:center">
+            <div style="font-size:2.5rem;margin-bottom:16px">💳</div>
+            <h3 class="text-gold">Thanh Toán Tiện Lợi</h3>
+            <p class="mt-1">Nhiều hình thức thanh toán: tiền mặt, thẻ ngân hàng, chuyển khoản</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Order Modal -->
+  <div id="order-modal" class="modal-overlay d-none" onclick="closeOrderModal(event)">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="flex-between mb-3">
+        <h3>🛒 Giỏ Hàng</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeOrderModal()">✕ Đóng</button>
+      </div>
+      <div id="cart-modal-items" style="max-height:280px;overflow-y:auto;margin-bottom:20px"></div>
+      <div class="divider"></div>
+      <div class="flex-between mb-3">
+        <span style="font-weight:600">Tổng tiền:</span>
+        <span class="price" id="modal-total">0đ</span>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Hình thức</label>
+        <select class="form-control" id="order-type" onchange="toggleOrderType()">
+          <option value="dine-in">Tại chỗ</option>
+          <option value="online">Đặt trước / Online</option>
+        </select>
+      </div>
+
+      <div id="dine-in-fields">
+        <div class="form-group">
+          <label class="form-label">Số bàn <span style="color:var(--accent-red)">*</span></label>
+          <input type="number" class="form-control" id="order-table" placeholder="Nhập số bàn (VD: 1, 2, 3...)">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Tên khách hàng</label>
+          <input type="text" class="form-control" id="order-name-dinein" placeholder="Họ và tên">
+        </div>
+      </div>
+
+      <div id="online-fields" style="display: none;">
+        <div class="form-group">
+          <label class="form-label">Tên khách hàng</label>
+          <input type="text" class="form-control" id="order-name-online" placeholder="Họ và tên">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Số điện thoại <span style="color:var(--accent-red)">*</span></label>
+          <input type="tel" class="form-control" id="order-phone" placeholder="Nhập số điện thoại">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Vị trí (Địa chỉ) <span style="color:var(--accent-red)">*</span></label>
+          <input type="text" class="form-control" id="order-address" placeholder="Nhập địa chỉ giao hàng">
+        </div>
+        <div class="form-group">
+          <div style="background:rgba(240,168,48,0.12);border:1px solid rgba(240,168,48,0.3);border-radius:8px;padding:12px;font-size:0.875rem;">
+            <strong>Thông tin thanh toán cọc:</strong><br>
+            Ngân hàng: <strong>Vietcombank</strong><br>
+            STK: <strong>1234567890</strong> (Nhà hàng Golden Lotus)<br>
+            Số tiền cần cọc: <strong id="deposit-amount" style="color:var(--gold); font-size:1.1em;">0đ</strong> (1/3 tổng giá trị)<br>
+            <em>Vui lòng chuyển khoản với nội dung: [Tên KH] + [SĐT]</em>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Ghi chú</label>
+        <input type="text" class="form-control" id="order-note" placeholder="Không cay, dị ứng...">
+      </div>
+      <div id="modal-full-warning" style="display:none;background:rgba(192,57,43,0.15);border:1px solid rgba(192,57,43,0.4);border-radius:8px;padding:12px 16px;margin-bottom:12px;color:#ff8a80;font-size:0.875rem">🚫 <strong>Nhà hàng đã hết bàn trống.</strong> Bạn vẫn có thể đặt món mang về hoặc thử lại sau.</div>
+      <button class="btn btn-gold w-100 btn-lg" onclick="placeOrder()">✅ Đặt Món</button>
+    </div>
+  </div>
+
+  <!-- Chatbot -->
+  <button id="chatbot-toggle" title="Chat với AI Aria">🤖</button>
+  <div id="chatbot-window">
+    <div class="chatbot-header">
+      <div class="chatbot-avatar">🤖</div>
+      <div class="chatbot-info">
+        <h4>Aria – AI Trợ Lý</h4>
+        <p>● Đang hoạt động</p>
+      </div>
+      <button class="chatbot-close" id="chatbot-close">✕</button>
+    </div>
+    <div class="chatbot-messages" id="chat-messages"></div>
+    <div class="chatbot-input-area">
+      <input type="text" id="chat-input" placeholder="Nhập tin nhắn...">
+      <button class="chatbot-send" id="chat-send">➤</button>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/chatbot.js"></script>
+  <script>
+    let allMenuItems = [];
+    let cart = {};  // { itemId: { item, qty } }
+    let categories = [];
+
+    async function loadMenu() {
+      try {
+        [categories, allMenuItems] = await Promise.all([
+          api.get('/menu/categories'),
+          api.get('/menu/items?available_only=false')  // Lấy tất cả để hiển thị trạng thái hết hàng
+        ]);
+        renderCategoryTabs();
+        renderMenuGrid(allMenuItems);
+      } catch (e) {
+        document.getElementById('menu-grid').innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><p>Không thể tải thực đơn. Vui lòng khởi động server backend.</p></div>`;
+      }
+    }
+
+    function renderCategoryTabs() {
+      const tabs = document.getElementById('category-tabs');
+      categories.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.className = 'filter-tab';
+        btn.dataset.cat = cat.id;
+        btn.textContent = (cat.image_url || '🍽️') + ' ' + cat.name;
+        btn.onclick = () => filterByCategory(btn, cat.id);
+        tabs.appendChild(btn);
+      });
+    }
+
+    function renderMenuGrid(items) {
+      const grid = document.getElementById('menu-grid');
+      if (!items.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🔍</div><p>Không tìm thấy món ăn phù hợp</p></div>`;
+        return;
+      }
+      grid.innerHTML = items.map(item => {
+        const tags = (item.tags || '').split(',').filter(t => t.trim());
+        const tagHtml = tags.slice(0,3).map(t => `<span class="tag ${t.trim()}">${t.trim()}</span>`).join('');
+        const soldOut = !item.is_available;
+        return `
+        <div class="menu-card${soldOut ? ' sold-out' : ''}" onclick="${soldOut ? '' : `addToCart(${item.id})`}" style="position:relative">
+          <div class="menu-card-img">
+            ${item.image_url || '🍽️'}
+            ${soldOut ? `<div class="sold-out-overlay"><span style="font-size:1.8rem">🚫</span><span class="sold-out-label">Món này đã hết hàng<br>vui lòng chọn món khác</span></div>` : ''}
+          </div>
+          <div class="menu-card-body">
+            <div class="menu-card-name">${item.name}${soldOut ? ' <span style="color:var(--accent-red);font-size:.7rem;font-weight:600">[HẺt]</span>' : ''}</div>
+            <div class="menu-card-desc">${item.description || ''}</div>
+            <div class="menu-card-footer">
+              <div>
+                <div class="price-sm">${formatPrice(item.price)}</div>
+                <div class="menu-card-tags mt-1">${tagHtml}</div>
+              </div>
+              <button class="btn-add-cart" ${soldOut ? 'disabled title="Món này đã hết hàng, vui lòng chọn món khác"' : `onclick="event.stopPropagation();addToCart(${item.id})" title="Thêm vào giỏ"`}>${soldOut ? '🚫' : '+'}</button>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function filterByCategory(el, catId) {
+      document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      const items = catId === 'all' ? allMenuItems : allMenuItems.filter(i => i.category_id == catId);
+      const searchVal = document.getElementById('search-input').value.toLowerCase();
+      renderMenuGrid(items.filter(i => !searchVal || i.name.toLowerCase().includes(searchVal)));
+    }
+
+    function filterMenu() {
+      const searchVal = document.getElementById('search-input').value.toLowerCase();
+      const activeTab = document.querySelector('.filter-tab.active');
+      const catId = activeTab?.dataset?.cat || 'all';
+      const items = catId === 'all' ? allMenuItems : allMenuItems.filter(i => i.category_id == catId);
+      renderMenuGrid(items.filter(i => !searchVal || i.name.toLowerCase().includes(searchVal)));
+    }
+
+    function addToCart(itemId) {
+      const item = allMenuItems.find(i => i.id === itemId);
+      if (!item) return;
+      if (!item.is_available) {
+        showToast('🚫 Món này đã hết hàng, vui lòng chọn món khác', 'error', 3000);
+        return;
+      }
+      if (cart[itemId]) {
+        cart[itemId].qty++;
+      } else {
+        cart[itemId] = { item, qty: 1 };
+      }
+      updateCartBadge();
+      showToast(`✅ Đã thêm "${item.name}" vào giỏ`, 'success', 2000);
+    }
+
+    function updateCartBadge() {
+      const total = Object.values(cart).reduce((s, c) => s + c.qty, 0);
+      document.getElementById('cart-count-badge').textContent = total;
+    }
+
+    function openOrderModal() {
+      const items = Object.values(cart);
+      const modal = document.getElementById('order-modal');
+      const cartHtml = document.getElementById('cart-modal-items');
+      modal.classList.remove('d-none');
+
+      if (!items.length) {
+        cartHtml.innerHTML = `<div class="empty-state"><div class="empty-icon">🛒</div><p>Giỏ hàng trống. Hãy chọn món trước!</p></div>`;
+        document.getElementById('modal-total').textContent = '0đ';
+        return;
+      }
+
+      let total = 0;
+      cartHtml.innerHTML = items.map(({ item, qty }) => {
+        total += item.price * qty;
+        return `<div class="cart-item">
+          <span class="cart-item-emoji">${item.image_url || '🍽️'}</span>
+          <div class="cart-item-info">
+            <div class="cart-item-name">${item.name}</div>
+            <div class="cart-item-price">${formatPrice(item.price)} × ${qty} = ${formatPrice(item.price * qty)}</div>
+          </div>
+          <div class="cart-qty">
+            <button onclick="changeQty(${item.id}, -1)">−</button>
+            <span>${qty}</span>
+            <button onclick="changeQty(${item.id}, 1)">+</button>
+          </div>
+        </div>`;
+      }).join('');
+      document.getElementById('modal-total').textContent = formatPrice(total);
+      document.getElementById('deposit-amount').textContent = formatPrice(Math.ceil(total / 3));
+    }
+
+    function toggleOrderType() {
+      const type = document.getElementById('order-type').value;
+      if (type === 'dine-in') {
+        document.getElementById('dine-in-fields').style.display = 'block';
+        document.getElementById('online-fields').style.display = 'none';
+      } else {
+        document.getElementById('dine-in-fields').style.display = 'none';
+        document.getElementById('online-fields').style.display = 'block';
+      }
+    }
+
+    function changeQty(itemId, delta) {
+      if (!cart[itemId]) return;
+      cart[itemId].qty += delta;
+      if (cart[itemId].qty <= 0) delete cart[itemId];
+      updateCartBadge();
+      openOrderModal();
+    }
+
+    function closeOrderModal(event) {
+      if (!event || event.target === document.getElementById('order-modal')) {
+        document.getElementById('order-modal').classList.add('d-none');
+      }
+    }
+
+    async function placeOrder() {
+      const items = Object.values(cart);
+      if (!items.length) { showToast('Giỏ hàng trống!', 'error'); return; }
+
+      const orderType = document.getElementById('order-type').value;
+      let tableId = null;
+      let finalName = '';
+      let finalPhone = localStorage.getItem('customer_phone') || null;
+      let finalNote = document.getElementById('order-note').value.trim();
+
+      if (orderType === 'dine-in') {
+        const tableNum = document.getElementById('order-table').value.trim();
+        if (!tableNum) { showToast('Vui lòng nhập số bàn!', 'error'); return; }
+        
+        finalName = document.getElementById('order-name-dinein').value.trim();
+        
+        try {
+          const tables = await api.get('/tables');
+          const t = tables.find(t => t.number == tableNum);
+          if (!t) { showToast(`Không tìm thấy bàn số ${tableNum}`, 'error'); return; }
+          tableId = t.id;
+        } catch(e) { showToast('Lỗi tải danh sách bàn', 'error'); return; }
+      } else {
+        finalName = document.getElementById('order-name-online').value.trim();
+        const phone = document.getElementById('order-phone').value.trim();
+        const address = document.getElementById('order-address').value.trim();
+        
+        if (!phone) { showToast('Vui lòng nhập số điện thoại!', 'error'); return; }
+        if (!address) { showToast('Vui lòng nhập địa chỉ giao hàng!', 'error'); return; }
+        
+        finalPhone = phone;
+        finalNote = `[Online/Giao hàng] Địa chỉ: ${address}. ` + finalNote;
+      }
+
+      // Lấy thông tin khách nếu đã đăng nhập (để tích điểm loyalty)
+      const customerName = localStorage.getItem('customer_name');
+      if (!finalName) finalName = customerName || 'Khách vãng lai';
+
+      try {
+        const order = await api.post('/orders', {
+          table_id: tableId,
+          customer_name: finalName,
+          customer_phone: finalPhone,
+          note: finalNote,
+          items: items.map(({ item, qty }) => ({ menu_item_id: item.id, quantity: qty }))
+        });
+        cart = {};
+        updateCartBadge();
+        closeOrderModal();
+        const loyaltyMsg = finalPhone ? '\n⭐ Điểm loyalty sẽ được cộng sau khi thanh toán!' : '';
+        showToast(`🎉 Đặt món thành công! Mã đơn: #${order.id}`, 'success', 5000);
+        document.getElementById('order-modal').classList.add('d-none');
+        if (confirm(`Đặt món thành công! Mã đơn hàng: #${order.id}${loyaltyMsg}\n\nBạn có muốn theo dõi trạng thái đơn không?`)) {
+          window.location.href = `tracking.html?order=${order.id}`;
+        }
+      } catch(e) {
+        showToast('Lỗi: ' + e.message, 'error');
+      }
+    }
+
+    loadMenu();
+
+    // ─── Check table availability on load ───────────────────────────
+    let restaurantIsFull = false;
+    async function checkAvailability() {
+      try {
+        const avail = await api.get('/tables/availability');
+        restaurantIsFull = avail.is_full;
+        const banner = document.getElementById('full-restaurant-banner');
+        const badge = document.getElementById('availability-badge');
+        const modalWarn = document.getElementById('modal-full-warning');
+        if (avail.is_full) {
+          banner.style.display = 'block';
+          document.body.classList.add('restaurant-full');
+          if (badge) badge.textContent = '🚫 Nhà hàng đã hết bàn — đặt bàn trước để giữ chỗ';
+          if (modalWarn) modalWarn.style.display = 'block';
+        } else {
+          banner.style.display = 'none';
+          document.body.classList.remove('restaurant-full');
+          if (badge) badge.textContent = `✨ Còn ${avail.available_count}/${avail.total_count} bàn trống`;
+          if (modalWarn) modalWarn.style.display = 'none';
+        }
+      } catch(e) { /* Bỏ qua nếu API chưa khởi động */ }
+    }
+    checkAvailability();
+    setInterval(checkAvailability, 30000); // refresh mỗi 30 giây
+  </script>
+</body>
+</html>

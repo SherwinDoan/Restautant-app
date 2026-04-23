@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nguyên Liệu – Kho Golden Lotus</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-layout{display:flex;min-height:100vh;padding-top:80px}
+    .admin-sidebar{width:240px;flex-shrink:0;background:rgba(10,10,18,0.95);border-right:1px solid var(--border-glass);padding:24px 0;position:fixed;top:80px;bottom:0;left:0;overflow-y:auto;z-index:100}
+    .sidebar-section{padding:8px 16px 4px;font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+    .sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 20px;color:var(--text-secondary);text-decoration:none;font-size:.875rem;font-weight:500;transition:var(--transition-fast);border-left:2px solid transparent;margin:2px 0}
+    .sidebar-item:hover,.sidebar-item.active{color:var(--gold);background:rgba(240,168,48,0.08);border-left-color:var(--gold)}
+    .admin-main{margin-left:240px;flex:1;padding:32px}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(10px);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px}
+    .modal{background:rgba(18,18,28,.99);border:1px solid var(--border-glass);border-radius:var(--radius-xl);padding:32px;max-width:500px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-strong)}
+    .ing-table{width:100%;border-collapse:collapse}
+    .ing-table th{padding:11px 16px;text-align:left;font-size:.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border-glass)}
+    .ing-table td{padding:13px 16px;border-bottom:1px solid rgba(255,255,255,.04);font-size:.875rem;vertical-align:middle}
+    .ing-table tr:hover td{background:rgba(255,255,255,.03)}
+    .qty-bar-wrap{height:5px;background:rgba(255,255,255,.08);border-radius:3px;min-width:80px;margin-top:5px;overflow:hidden}
+    .qty-bar{height:100%;border-radius:3px;transition:width .4s}
+    .badge-ok{background:rgba(81,207,102,.15);color:var(--accent-green);border:1px solid rgba(81,207,102,.3);padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700;display:inline-block}
+    .badge-low{background:rgba(240,168,48,.15);color:var(--gold);border:1px solid rgba(240,168,48,.3);padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700;display:inline-block}
+    .badge-out{background:rgba(255,107,107,.15);color:var(--accent-red);border:1px solid rgba(255,107,107,.3);padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700;display:inline-block}
+    .filter-bar{display:flex;gap:10px;align-items:center;margin-bottom:20px;flex-wrap:wrap}
+    .wh-search{padding:10px 16px;background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-md);color:var(--text-primary);font-family:'Inter',sans-serif;font-size:.875rem;outline:none;transition:var(--transition-fast)}
+    .wh-search:focus{border-color:var(--gold)}
+    .quick-in{display:flex;gap:6px;align-items:center}
+    .quick-in input{width:80px;padding:6px 10px;background:rgba(255,255,255,.05);border:1px solid var(--border-glass);border-radius:var(--radius-sm);color:var(--text-primary);font-size:.8rem;outline:none}
+    .quick-in input:focus{border-color:var(--gold)}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="../index.html" class="navbar-brand"><span class="logo-icon">&#127800;</span><span class="logo-text">Golden Lotus</span></a>
+    <ul class="navbar-nav">
+      <li><span id="warehouse-name-display" style="color:var(--gold);font-weight:600;padding:8px 16px">&#129747; Kho</span></li>
+      <li><button class="btn btn-outline btn-sm" onclick="warehouseLogout()">Đăng xuất</button></li>
+    </ul>
+  </nav>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="sidebar-section">Tổng quan</div>
+      <a href="index.html" class="sidebar-item">&#128202; Dashboard</a>
+      <div class="sidebar-section" style="margin-top:12px">Kho hàng</div>
+      <a href="ingredients.html" class="sidebar-item active">&#129747; Nguyên Liệu</a>
+      <a href="recipes.html" class="sidebar-item">&#128203; Công Thức Món</a>
+      <a href="transactions.html" class="sidebar-item">&#128196; Lịch Sử Giao Dịch</a>
+      <div class="sidebar-section" style="margin-top:12px">Hệ thống</div>
+    </aside>
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+        <div><h1>&#129747; Quản Lý Nguyên Liệu</h1><p>Nhập kho thủ công – Theo dõi tồn kho – Thêm nguyên liệu mới</p></div>
+        <button class="btn btn-gold" onclick="openAddModal()">+ Thêm Nguyên Liệu</button>
+      </div>
+      <div class="filter-bar">
+        <input type="text" class="wh-search" id="search-ing" placeholder="🔍 Tìm nguyên liệu..." oninput="renderTable()" style="flex:1;max-width:360px">
+        <button class="btn btn-outline btn-sm" id="f-all" onclick="setFilter('all',this)">Tất cả</button>
+        <button class="btn btn-outline btn-sm" id="f-low" onclick="setFilter('low',this)">&#9888; Sắp hết</button>
+        <button class="btn btn-outline btn-sm" id="f-out" onclick="setFilter('out',this)">&#128683; Hết hàng</button>
+      </div>
+      <div class="glass" style="padding:0;overflow:hidden">
+        <table class="ing-table">
+          <thead><tr>
+            <th>Tên Nguyên Liệu</th><th>Tồn Kho</th><th>Đơn Vị</th>
+            <th>Ngưỡng Cảnh Báo</th><th>Trạng Thái</th><th>Nhập Nhanh</th><th>Hành Động</th>
+          </tr></thead>
+          <tbody id="ing-tbody"><tr><td colspan="7" style="text-align:center;padding:40px"><div class="spinner" style="margin:0 auto"></div></td></tr></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add Modal -->
+  <div id="add-modal" class="modal-overlay d-none">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="flex-between mb-3"><h3>&#43; Thêm Nguyên Liệu Mới</h3><button class="btn btn-outline btn-sm" onclick="closeAdd()">&#10005;</button></div>
+      <div class="form-group"><label class="form-label">Tên nguyên liệu *</label><input type="text" class="form-control" id="new-name" placeholder="VD: Thịt bò, Hành tây..."></div>
+      <div class="grid-2" style="gap:16px">
+        <div class="form-group"><label class="form-label">Đơn vị *</label>
+          <select class="form-control" id="new-unit"><option>kg</option><option>gram</option><option>lít</option><option>ml</option><option>cái</option><option>hộp</option><option>gói</option><option>bó</option></select></div>
+        <div class="form-group"><label class="form-label">Số lượng ban đầu</label><input type="number" class="form-control" id="new-qty" value="0" min="0" step="0.1"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Ngưỡng cảnh báo hết hàng</label><input type="number" class="form-control" id="new-threshold" value="0" min="0" step="0.1" placeholder="Cảnh báo khi tồn kho ≤ số này"></div>
+      <div class="form-group"><label class="form-label">Mô tả</label><input type="text" class="form-control" id="new-desc" placeholder="Ghi chú..."></div>
+      <button class="btn btn-gold w-100 btn-lg" onclick="addIngredient()">&#10003; Lưu Nguyên Liệu</button>
+    </div>
+  </div>
+
+  <!-- Edit Modal -->
+  <div id="edit-modal" class="modal-overlay d-none">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="flex-between mb-3"><h3>&#9998; Chỉnh Sửa Nguyên Liệu</h3><button class="btn btn-outline btn-sm" onclick="closeEdit()">&#10005;</button></div>
+      <input type="hidden" id="edit-id">
+      <div class="form-group"><label class="form-label">Tên</label><input type="text" class="form-control" id="edit-name"></div>
+      <div class="grid-2" style="gap:16px">
+        <div class="form-group"><label class="form-label">Đơn vị</label>
+          <select class="form-control" id="edit-unit"><option>kg</option><option>gram</option><option>lít</option><option>ml</option><option>cái</option><option>hộp</option><option>gói</option><option>bó</option></select></div>
+        <div class="form-group"><label class="form-label">Ngưỡng cảnh báo</label><input type="number" class="form-control" id="edit-threshold" min="0" step="0.1"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Mô tả</label><input type="text" class="form-control" id="edit-desc"></div>
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-gold w-100" onclick="saveEdit()">&#128190; Lưu Thay Đổi</button>
+        <button class="btn btn-outline" onclick="closeEdit()">Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stock-In Modal -->
+  <div id="stockin-modal" class="modal-overlay d-none">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="flex-between mb-3"><h3>&#128229; Nhập Kho Thủ Công</h3><button class="btn btn-outline btn-sm" onclick="closeStockIn()">&#10005;</button></div>
+      <input type="hidden" id="stockin-id">
+      <div style="background:rgba(240,168,48,.06);border:1px solid rgba(240,168,48,.2);border-radius:var(--radius-md);padding:16px;margin-bottom:20px">
+        <div id="stockin-name" style="font-size:1rem;font-weight:700;color:var(--gold)"></div>
+        <div id="stockin-cur" style="font-size:.85rem;color:var(--text-muted);margin-top:4px"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Số lượng nhập *</label><input type="number" class="form-control" id="stockin-qty" min="0.1" step="0.1" placeholder="Nhập số lượng..."></div>
+      <div class="form-group"><label class="form-label">Lý do / Ghi chú</label><input type="text" class="form-control" id="stockin-reason" placeholder="VD: Nhập từ nhà cung cấp ABC..."></div>
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-gold w-100" onclick="doStockIn()">&#128229; Xác Nhận Nhập Kho</button>
+        <button class="btn btn-outline" onclick="closeStockIn()">Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    if (!requireWarehouseAuth()) { document.body.style.display='none'; }
+    let allIngredients=[], currentFilter='all';
+    function fmt(n){return(n%1===0)?n.toFixed(0):n.toFixed(2);}
+    function getStatusBadge(i){
+      if(i.quantity<=0) return '<span class="badge-out">&#128683; Hết hàng</span>';
+      if(i.is_low_stock) return '<span class="badge-low">&#9888; Sắp hết</span>';
+      return '<span class="badge-ok">&#10003; Đủ hàng</span>';
+    }
+    function getBarColor(i){return i.quantity<=0?'var(--accent-red)':i.is_low_stock?'var(--gold)':'var(--accent-green)';}
+    function getBarWidth(i){
+      if(!i.low_stock_threshold||i.low_stock_threshold===0) return 80;
+      return Math.min(100,Math.max(2,(i.quantity/(i.low_stock_threshold*3))*100));
+    }
+    async function loadIngredients(){
+      try{
+        allIngredients=await api.get('/inventory/ingredients');
+        renderTable();
+      }catch(e){
+        console.error('[loadIngredients error]',e);
+        showToast('Lỗi tải dữ liệu: '+e.message,'error',6000);
+        document.getElementById('ing-tbody').innerHTML=`<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">⚠️</div><p>Không thể kết nối server.<br><small style="color:var(--text-muted)">${e.message}</small></p></div></td></tr>`;
+      }
+    }
+    function setFilter(f,el){
+      currentFilter=f;
+      document.querySelectorAll('.filter-bar .btn').forEach(b=>b.classList.remove('btn-gold'));
+      el.classList.add('btn-gold'); el.classList.remove('btn-outline');
+      setTimeout(()=>{el.classList.remove('btn-gold');el.classList.add('btn-outline');},0);
+      renderTable();
+    }
+    function renderTable(){
+      const search=document.getElementById('search-ing').value.toLowerCase();
+      let items=allIngredients.filter(i=>
+        (!search||i.name.toLowerCase().includes(search))&&
+        (currentFilter==='all'||(currentFilter==='low'&&i.is_low_stock&&i.quantity>0)||(currentFilter==='out'&&i.quantity<=0))
+      );
+      const tbody=document.getElementById('ing-tbody');
+      if(!items.length){tbody.innerHTML=`<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">&#128269;</div><p>Không tìm thấy nguyên liệu</p></div></td></tr>`;return;}
+      tbody.innerHTML=items.map(i=>`
+        <tr>
+          <td><div style="font-weight:600">${i.name}</div><div style="font-size:.75rem;color:var(--text-muted)">${i.description||''}</div></td>
+          <td>
+            <div style="font-weight:700;color:${getBarColor(i)};font-size:1rem">${fmt(i.quantity)}</div>
+            <div class="qty-bar-wrap"><div class="qty-bar" style="width:${getBarWidth(i)}%;background:${getBarColor(i)}"></div></div>
+          </td>
+          <td style="color:var(--text-secondary)">${i.unit}</td>
+          <td style="color:var(--text-muted)">${fmt(i.low_stock_threshold)} ${i.unit}</td>
+          <td>${getStatusBadge(i)}</td>
+          <td>
+            <div class="quick-in">
+              <input type="number" id="q-${i.id}" min="0.1" step="0.1" placeholder="${i.unit}">
+              <button class="btn btn-success btn-sm" onclick="quickStockIn(${i.id})">&#128229; Nhập</button>
+            </div>
+          </td>
+          <td>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-outline btn-sm" onclick="openStockInModal(${i.id})">&#128229; Chi tiết</button>
+              <button class="btn btn-outline btn-sm" onclick="openEditModal(${i.id})">&#9998;</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteIng(${i.id},'${i.name.replace(/'/g,"\\'")}')">&#128465;</button>
+            </div>
+          </td>
+        </tr>`).join('');
+    }
+    async function quickStockIn(id){
+      const input=document.getElementById('q-'+id);
+      const qty=parseFloat(input.value);
+      if(!qty||qty<=0){showToast('Nhập số lượng hợp lệ','error');return;}
+      try{
+        const r=await api.post('/inventory/ingredients/'+id+'/stock-in',{quantity:qty,reason:'Nhập kho nhanh',performed_by:localStorage.getItem('warehouse_name')||'Warehouse'});
+        showToast('✅ '+r.message,'success');input.value='';loadIngredients();
+      }catch(e){showToast('Lỗi: '+e.message,'error');}
+    }
+    function openAddModal(){document.getElementById('add-modal').classList.remove('d-none');}
+    function closeAdd(){document.getElementById('add-modal').classList.add('d-none');}
+    async function addIngredient(){
+      const name=document.getElementById('new-name').value.trim();
+      const unit=document.getElementById('new-unit').value;
+      const qty=parseFloat(document.getElementById('new-qty').value)||0;
+      const thr=parseFloat(document.getElementById('new-threshold').value)||0;
+      const desc=document.getElementById('new-desc').value.trim();
+      if(!name){showToast('Nhập tên nguyên liệu','error');return;}
+      try{
+        await api.post('/inventory/ingredients',{name,unit,quantity:qty,low_stock_threshold:thr,description:desc||null});
+        showToast('✅ Đã thêm nguyên liệu mới!','success');closeAdd();
+        document.getElementById('new-name').value='';document.getElementById('new-desc').value='';
+        document.getElementById('new-qty').value='0';document.getElementById('new-threshold').value='0';
+        loadIngredients();
+      }catch(e){showToast('Lỗi: '+e.message,'error');}
+    }
+    function openEditModal(id){
+      const i=allIngredients.find(x=>x.id===id);if(!i)return;
+      document.getElementById('edit-id').value=id;
+      document.getElementById('edit-name').value=i.name;
+      document.getElementById('edit-unit').value=i.unit;
+      document.getElementById('edit-threshold').value=i.low_stock_threshold;
+      document.getElementById('edit-desc').value=i.description||'';
+      document.getElementById('edit-modal').classList.remove('d-none');
+    }
+    function closeEdit(){document.getElementById('edit-modal').classList.add('d-none');}
+    async function saveEdit(){
+      const id=document.getElementById('edit-id').value;
+      try{
+        await api.put('/inventory/ingredients/'+id,{
+          name:document.getElementById('edit-name').value.trim(),
+          unit:document.getElementById('edit-unit').value,
+          low_stock_threshold:parseFloat(document.getElementById('edit-threshold').value)||0,
+          description:document.getElementById('edit-desc').value||null
+        });
+        showToast('✅ Đã cập nhật!','success');closeEdit();loadIngredients();
+      }catch(e){showToast('Lỗi: '+e.message,'error');}
+    }
+    function openStockInModal(id){
+      const i=allIngredients.find(x=>x.id===id);if(!i)return;
+      document.getElementById('stockin-id').value=id;
+      document.getElementById('stockin-name').textContent='&#129747; '+i.name;
+      document.getElementById('stockin-cur').textContent='Tồn kho hiện tại: '+fmt(i.quantity)+' '+i.unit;
+      document.getElementById('stockin-qty').value='';
+      document.getElementById('stockin-reason').value='';
+      document.getElementById('stockin-modal').classList.remove('d-none');
+    }
+    function closeStockIn(){document.getElementById('stockin-modal').classList.add('d-none');}
+    async function doStockIn(){
+      const id=document.getElementById('stockin-id').value;
+      const qty=parseFloat(document.getElementById('stockin-qty').value);
+      const reason=document.getElementById('stockin-reason').value.trim();
+      if(!qty||qty<=0){showToast('Nhập số lượng hợp lệ','error');return;}
+      try{
+        const r=await api.post('/inventory/ingredients/'+id+'/stock-in',{quantity:qty,reason:reason||'Nhập kho thủ công',performed_by:localStorage.getItem('warehouse_name')||'Warehouse Manager'});
+        showToast('✅ '+r.message,'success');closeStockIn();loadIngredients();
+      }catch(e){showToast('Lỗi: '+e.message,'error');}
+    }
+    async function deleteIng(id,name){
+      if(!confirm('Xóa nguyên liệu "'+name+'"? Hành động này không thể hoàn tác.'))return;
+      try{await api.delete('/inventory/ingredients/'+id);showToast('Đã xóa','success');loadIngredients();}
+      catch(e){showToast('Lỗi: '+e.message,'error');}
+    }
+    document.getElementById('add-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeAdd();});
+    document.getElementById('edit-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeEdit();});
+    document.getElementById('stockin-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeStockIn();});
+    loadIngredients();
+  </script>
+</body>
+</html>
+

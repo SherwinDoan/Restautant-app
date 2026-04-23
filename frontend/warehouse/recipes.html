@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Công Thức Món – Kho Golden Lotus</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-layout{display:flex;min-height:100vh;padding-top:80px}
+    .admin-sidebar{width:240px;flex-shrink:0;background:rgba(10,10,18,0.95);border-right:1px solid var(--border-glass);padding:24px 0;position:fixed;top:80px;bottom:0;left:0;overflow-y:auto;z-index:100}
+    .sidebar-section{padding:8px 16px 4px;font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+    .sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 20px;color:var(--text-secondary);text-decoration:none;font-size:.875rem;font-weight:500;transition:var(--transition-fast);border-left:2px solid transparent;margin:2px 0}
+    .sidebar-item:hover,.sidebar-item.active{color:var(--gold);background:rgba(240,168,48,0.08);border-left-color:var(--gold)}
+    .admin-main{margin-left:240px;flex:1;padding:32px}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(10px);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px}
+    .modal{background:rgba(18,18,28,.99);border:1px solid var(--border-glass);border-radius:var(--radius-xl);padding:32px;max-width:520px;width:100%;max-height:90vh;overflow-y:auto;box-shadow:var(--shadow-strong)}
+    .recipe-card{background:rgba(255,255,255,.03);border:1px solid var(--border-glass);border-radius:var(--radius-lg);padding:20px;margin-bottom:14px;transition:var(--transition)}
+    .recipe-card:hover{border-color:var(--border-hover);background:rgba(255,255,255,.05)}
+    .recipe-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .recipe-name{font-size:1rem;font-weight:700;display:flex;align-items:center;gap:8px}
+    .recipe-ing-row{display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(255,255,255,.03);border-radius:var(--radius-sm);margin-bottom:6px;border:1px solid rgba(255,255,255,.05)}
+    .avail-yes{color:var(--accent-green);font-size:.75rem;font-weight:700;background:rgba(81,207,102,.12);border:1px solid rgba(81,207,102,.25);padding:2px 8px;border-radius:50px}
+    .avail-no{color:var(--accent-red);font-size:.75rem;font-weight:700;background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.25);padding:2px 8px;border-radius:50px}
+    .cat-filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+    .wh-search{padding:10px 16px;background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-md);color:var(--text-primary);font-family:'Inter',sans-serif;font-size:.875rem;outline:none;transition:var(--transition-fast)}
+    .wh-search:focus{border-color:var(--gold)}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="../index.html" class="navbar-brand"><span class="logo-icon">&#127800;</span><span class="logo-text">Golden Lotus</span></a>
+    <ul class="navbar-nav">
+      <li><span id="warehouse-name-display" style="color:var(--gold);font-weight:600;padding:8px 16px">&#129747; Kho</span></li>
+      <li><button class="btn btn-outline btn-sm" onclick="warehouseLogout()">Đăng xuất</button></li>
+    </ul>
+  </nav>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="sidebar-section">Tổng quan</div>
+      <a href="index.html" class="sidebar-item">&#128202; Dashboard</a>
+      <div class="sidebar-section" style="margin-top:12px">Kho hàng</div>
+      <a href="ingredients.html" class="sidebar-item">&#129747; Nguyên Liệu</a>
+      <a href="recipes.html" class="sidebar-item active">&#128203; Công Thức Món</a>
+      <a href="transactions.html" class="sidebar-item">&#128196; Lịch Sử Giao Dịch</a>
+      <div class="sidebar-section" style="margin-top:12px">Hệ thống</div>
+    </aside>
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+        <div><h1>&#128203; Công Thức Món Ăn</h1><p>Liên kết nguyên liệu với từng món – định mức tiêu hao mỗi lần bán</p></div>
+        <button class="btn btn-gold" onclick="openLinkModal()">+ Thêm Liên Kết</button>
+      </div>
+      <div class="cat-filter" id="cat-filter"></div>
+      <div id="recipes-list"><div class="spinner"></div></div>
+    </main>
+  </div>
+
+  <!-- Add Link Modal -->
+  <div id="link-modal" class="modal-overlay d-none">
+    <div class="modal" onclick="event.stopPropagation()">
+      <div class="flex-between mb-3"><h3>&#128279; Thêm Nguyên Liệu Vào Công Thức</h3><button class="btn btn-outline btn-sm" onclick="closeLink()">&#10005;</button></div>
+      <div class="form-group"><label class="form-label">Chọn món ăn *</label><select class="form-control" id="link-menu-item"></select></div>
+      <div class="form-group"><label class="form-label">Chọn nguyên liệu *</label><select class="form-control" id="link-ingredient" onchange="updateUnitLabel()"></select></div>
+      <div class="form-group">
+        <label class="form-label">Định mức tiêu hao cho 1 phần *</label>
+        <div style="display:flex;gap:10px;align-items:center">
+          <input type="number" class="form-control" id="link-qty" min="0.01" step="0.01" placeholder="VD: 0.2">
+          <span id="link-unit-label" style="color:var(--text-muted);white-space:nowrap;min-width:40px;font-weight:600"></span>
+        </div>
+      </div>
+      <div style="display:flex;gap:12px">
+        <button class="btn btn-gold w-100" onclick="addLink()">&#10003; Lưu Công Thức</button>
+        <button class="btn btn-outline" onclick="closeLink()">Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    // Chỉ chạy nếu auth hợp lệ
+    if (!requireWarehouseAuth()) { document.body.style.display='none'; }
+
+    let menuItems=[],ingredients=[],links=[],categories=[],activeCat='all';
+    let dataLoaded = false;
+    function fmt(n){return(n%1===0)?n.toFixed(0):n.toFixed(2);}
+
+    async function loadAll(){
+      try{
+        const [m,i,l,c]=await Promise.all([
+          api.get('/menu/items?available_only=false'),
+          api.get('/inventory/ingredients'),
+          api.get('/inventory/menu-ingredients'),
+          api.get('/menu/categories'),
+        ]);
+        menuItems=m; ingredients=i; links=l; categories=c;
+        dataLoaded=true;
+        renderCatFilter();renderRecipes();populateLinkSelects();
+      }catch(e){
+        console.error('[loadAll error]', e);
+        showToast('Lỗi tải dữ liệu: '+e.message+' — Kiểm tra server có đang chạy không?','error',6000);
+        document.getElementById('recipes-list').innerHTML=`<div class="empty-state"><div class="empty-icon">⚠️</div><p>Không thể tải dữ liệu.<br><small style="color:var(--text-muted)">${e.message}</small></p></div>`;
+      }
+    }
+    function renderCatFilter(){
+      const el=document.getElementById('cat-filter');
+      el.innerHTML=`<button class="btn btn-gold btn-sm" onclick="filterByCat('all',this)">Tất cả (${menuItems.length})</button>`+
+        categories.map(c=>`<button class="btn btn-outline btn-sm" onclick="filterByCat(${c.id},this)">${c.name} (${menuItems.filter(m=>m.category_id===c.id).length})</button>`).join('');
+    }
+    function filterByCat(catId,el){
+      activeCat=catId;
+      document.querySelectorAll('.cat-filter .btn').forEach(b=>{b.classList.remove('btn-gold');b.classList.add('btn-outline');});
+      el.classList.add('btn-gold');el.classList.remove('btn-outline');
+      renderRecipes();
+    }
+    function renderRecipes(){
+      const items=activeCat==='all'?menuItems:menuItems.filter(m=>m.category_id==activeCat);
+      const el=document.getElementById('recipes-list');
+      if(!items.length){el.innerHTML='<div class="empty-state"><div class="empty-icon">&#128269;</div><p>Không có món ăn</p></div>';return;}
+      el.innerHTML=items.map(item=>{
+        const itemLinks=links.filter(l=>l.menu_item_id===item.id);
+        return `<div class="recipe-card">
+          <div class="recipe-header">
+            <div class="recipe-name">
+              <span style="font-size:1.4rem">${item.image_url||'&#127869;'}</span>
+              <span>${item.name}</span>
+              <span class="${item.is_available?'avail-yes':'avail-no'}">${item.is_available?'&#10003; Còn phục vụ':'&#128683; Hết hàng'}</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span style="font-size:.8rem;color:var(--text-muted)">${itemLinks.length} nguyên liệu</span>
+              <button class="btn btn-outline btn-sm" onclick="quickAddLink(${item.id})">+ Thêm NL</button>
+            </div>
+          </div>
+          ${itemLinks.length?itemLinks.map(l=>`
+            <div class="recipe-ing-row">
+              <span style="font-size:1.1rem">&#129747;</span>
+              <div style="flex:1">
+                <span style="font-weight:600">${l.ingredient_name}</span>
+                <span style="color:var(--text-muted);font-size:.82rem;margin-left:8px">× ${fmt(l.quantity_needed)} ${l.ingredient_unit}</span>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <input type="number" id="eq-${l.id}" value="${l.quantity_needed}" min="0.01" step="0.01"
+                  style="width:75px;padding:5px 8px;background:rgba(255,255,255,.05);border:1px solid var(--border-glass);border-radius:var(--radius-sm);color:var(--text-primary);font-size:.8rem;outline:none">
+                <button class="btn btn-success btn-sm" onclick="updateLink(${l.id})">&#128190;</button>
+                <button class="btn btn-danger btn-sm" onclick="deleteLink(${l.id},'${l.ingredient_name}','${item.name.replace(/'/g,"\\'")}')">&#128465;</button>
+              </div>
+            </div>`).join('')
+          :`<div style="color:var(--text-muted);font-size:.85rem;padding:8px 12px;border:1px dashed var(--border-glass);border-radius:var(--radius-sm)">Chưa có nguyên liệu nào – <a href="#" onclick="quickAddLink(${item.id});return false;" style="color:var(--gold)">Thêm ngay</a></div>`}
+        </div>`;
+      }).join('');
+    }
+    function populateLinkSelects(){
+      document.getElementById('link-menu-item').innerHTML=menuItems.map(m=>`<option value="${m.id}">${m.image_url||'&#127869;'} ${m.name}</option>`).join('');
+      document.getElementById('link-ingredient').innerHTML=ingredients.map(i=>`<option value="${i.id}" data-unit="${i.unit}">${i.name} (${i.unit})</option>`).join('');
+      updateUnitLabel();
+    }
+    function updateUnitLabel(){
+      const sel=document.getElementById('link-ingredient');
+      const opt=sel.options[sel.selectedIndex];
+      document.getElementById('link-unit-label').textContent=opt?opt.dataset.unit:'';
+    }
+    function openLinkModal(){
+      if(!dataLoaded){showToast('Vui lòng chờ dữ liệu tải xong...','info');return;}
+      document.getElementById('link-modal').classList.remove('d-none');
+    }
+    function closeLink(){document.getElementById('link-modal').classList.add('d-none');}
+    function quickAddLink(menuItemId){
+      if(!dataLoaded){showToast('Vui lòng chờ dữ liệu tải xong...','info');return;}
+      document.getElementById('link-modal').classList.remove('d-none');
+      document.getElementById('link-menu-item').value=menuItemId;
+    }
+    async function addLink(){
+      const menu_item_id=parseInt(document.getElementById('link-menu-item').value);
+      const ingredient_id=parseInt(document.getElementById('link-ingredient').value);
+      const qty=parseFloat(document.getElementById('link-qty').value);
+      if(!qty||qty<=0){showToast('Nhập định mức hợp lệ','error');return;}
+      try{
+        await api.post('/inventory/menu-ingredients',{menu_item_id,ingredient_id,quantity_needed:qty});
+        showToast('✅ Đã thêm vào công thức!','success');closeLink();
+        document.getElementById('link-qty').value='';loadAll();
+      }catch(e){showToast('Lỗi: '+e.message,'error');}
+    }
+    async function updateLink(linkId){
+      const qty=parseFloat(document.getElementById('eq-'+linkId).value);
+      if(!qty||qty<=0){showToast('Định mức phải lớn hơn 0','error');return;}
+      try{await api.put('/inventory/menu-ingredients/'+linkId,{quantity_needed:qty});showToast('✅ Đã cập nhật định mức','success');loadAll();}
+      catch(e){showToast('Lỗi: '+e.message,'error');}
+    }
+    async function deleteLink(linkId,ingName,itemName){
+      if(!confirm('Xóa nguyên liệu "'+ingName+'" khỏi công thức "'+itemName+'"?'))return;
+      try{await api.delete('/inventory/menu-ingredients/'+linkId);showToast('Đã xóa','success');loadAll();}
+      catch(e){showToast('Lỗi: '+e.message,'error');}
+    }
+    document.getElementById('link-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeLink();});
+    loadAll();
+  </script>
+</body>
+</html>
+

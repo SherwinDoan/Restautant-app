@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>So Do Ban - Admin</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-layout{display:flex;min-height:100vh;padding-top:80px}
+    .admin-sidebar{width:240px;flex-shrink:0;background:rgba(10,10,18,.95);border-right:1px solid var(--border-glass);padding:24px 0;position:fixed;top:80px;bottom:0;left:0;overflow-y:auto;z-index:100}
+    .sidebar-section{padding:8px 16px 4px;font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+    .sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 20px;color:var(--text-secondary);text-decoration:none;font-size:.875rem;font-weight:500;transition:var(--transition-fast);border-left:2px solid transparent;margin:2px 0}
+    .sidebar-item:hover,.sidebar-item.active{color:var(--gold);background:rgba(240,168,48,.08);border-left-color:var(--gold)}
+    .admin-main{margin-left:240px;flex:1;padding:32px}
+    .legend{display:flex;gap:20px;margin-bottom:24px;flex-wrap:wrap}
+    .legend-item{display:flex;align-items:center;gap:8px;font-size:.875rem}
+    .legend-dot{width:12px;height:12px;border-radius:50%}
+    .tables-map{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:16px;margin-bottom:32px}
+    .table-card{padding:20px;border-radius:var(--radius-lg);text-align:center;cursor:pointer;transition:var(--transition)}
+    .table-card.available{background:rgba(81,207,102,.06);border:2px solid rgba(81,207,102,.25)}
+    .table-card.occupied{background:rgba(255,107,107,.06);border:2px solid rgba(255,107,107,.25)}
+    .table-card.reserved{background:rgba(255,209,102,.06);border:2px solid rgba(255,209,102,.25)}
+    .table-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-glow)}
+    .table-num-admin{font-size:2rem;font-weight:800;font-family:'Playfair Display',serif}
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(10px);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px}
+    .modal{background:rgba(18,18,28,.99);border:1px solid var(--border-glass);border-radius:var(--radius-xl);padding:32px;max-width:420px;width:100%}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="../index.html" class="navbar-brand"><span class="logo-icon">&#127800;</span><span class="logo-text">Golden Lotus</span></a>
+    <ul class="navbar-nav">
+      <li><span id="admin-name-display" style="color:var(--gold);font-weight:600;padding:8px 16px">Admin</span></li>
+      <li><button class="btn btn-outline btn-sm" onclick="adminLogout()">Dang xuat</button></li>
+    </ul>
+  </nav>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+    </aside>
+    <main class="admin-main">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+        <div><h1>&#129681; So Do Ban</h1><p>Nhan vao ban de xem chi tiet va thay doi trang thai</p></div>
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-gold" onclick="openAddTableModal()">&#43; Them Ban</button>
+          <button class="btn btn-outline" onclick="loadTables()">&#128260; Lam moi</button>
+        </div>
+      </div>
+      <!-- Availability summary -->
+      <div id="avail-summary" style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:20px"></div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent-green)"></div><span>Trong</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent-red)"></div><span>Dang phuc vu</span></div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--gold-light)"></div><span>Dat truoc</span></div>
+      </div>
+      <h3 class="mb-2" style="color:var(--text-secondary);font-size:.9rem;text-transform:uppercase;letter-spacing:.5px">Trong Nha</h3>
+      <div class="tables-map" id="indoor-tables"></div>
+      <h3 class="mb-2 mt-3" style="color:var(--text-secondary);font-size:.9rem;text-transform:uppercase;letter-spacing:.5px">Ngoai Troi</h3>
+      <div class="tables-map" id="outdoor-tables"></div>
+      <h3 class="mb-2 mt-3" style="color:var(--text-secondary);font-size:.9rem;text-transform:uppercase;letter-spacing:.5px">Phong VIP</h3>
+      <div class="tables-map" id="vip-tables"></div>
+    </main>
+  </div>
+  <div id="table-modal" class="modal-overlay d-none">
+    <div class="modal">
+      <div class="flex-between mb-3"><h3 id="modal-table-title">Ban so 1</h3><button class="btn btn-outline btn-sm" onclick="closeModal()">X</button></div>
+      <div id="modal-table-body" style="margin-bottom:20px"></div>
+      <div class="divider"></div>
+      <div style="margin-top:16px">
+        <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px">Doi trang thai:</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-success" onclick="changeTableStatus('available')">Trong</button>
+          <button class="btn btn-danger" onclick="changeTableStatus('occupied')">Dang dung</button>
+          <button class="btn btn-outline" onclick="changeTableStatus('reserved')">Dat truoc</button>
+        </div>
+        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border-glass);display:flex;gap:10px">
+          <button class="btn btn-outline" style="flex:1" onclick="openEditTableModal()">&#9999;&#65039; Chinh sua</button>
+          <button class="btn btn-danger" style="flex:1;opacity:0.85" onclick="deleteTable()">&#128465; Xoa ban</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal them ban moi -->
+  <div id="add-table-modal" class="modal-overlay d-none" onclick="if(event.target===this)closeAddTableModal()">
+    <div class="modal" style="max-width:400px">
+      <div class="flex-between mb-3">
+        <h3>&#43; Them Ban Moi</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeAddTableModal()">X</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">So ban *</label>
+        <input type="number" class="form-control" id="new-table-number" placeholder="VD: 13" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Suc chua (nguoi) *</label>
+        <input type="number" class="form-control" id="new-table-capacity" placeholder="VD: 4" min="1" max="50">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Khu vuc *</label>
+        <select class="form-control" id="new-table-location">
+          <option value="indoor">Trong nha (Indoor)</option>
+          <option value="outdoor">Ngoai troi (Outdoor)</option>
+          <option value="vip">Phong VIP</option>
+        </select>
+      </div>
+      <div id="add-table-error" style="color:var(--accent-red);font-size:.875rem;margin-bottom:12px;display:none"></div>
+      <button class="btn btn-gold w-100" onclick="submitAddTable()">&#10003; Tao Ban</button>
+    </div>
+  </div>
+
+  <!-- Modal chinh sua ban -->
+  <div id="edit-table-modal" class="modal-overlay d-none" onclick="if(event.target===this)closeEditTableModal()">
+    <div class="modal" style="max-width:400px">
+      <div class="flex-between mb-3">
+        <h3>&#9999;&#65039; Chinh Sua Ban</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeEditTableModal()">X</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">So ban *</label>
+        <input type="number" class="form-control" id="edit-table-number" min="1">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Suc chua (nguoi) *</label>
+        <input type="number" class="form-control" id="edit-table-capacity" min="1" max="50">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Khu vuc *</label>
+        <select class="form-control" id="edit-table-location">
+          <option value="indoor">Trong nha (Indoor)</option>
+          <option value="outdoor">Ngoai troi (Outdoor)</option>
+          <option value="vip">Phong VIP</option>
+        </select>
+      </div>
+      <div id="edit-table-error" style="color:var(--accent-red);font-size:.875rem;margin-bottom:12px;display:none"></div>
+      <button class="btn btn-gold w-100" onclick="submitEditTable()">&#10003; Luu Thay Doi</button>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdminAuth();
+    let selectedTableId = null;
+
+    async function loadTables() {
+      try {
+        const [tables, avail] = await Promise.all([
+          api.get('/tables'),
+          api.get('/tables/availability')
+        ]);
+
+        // Availability summary
+        const summaryEl = document.getElementById('avail-summary');
+        summaryEl.innerHTML = [
+          ['&#128994; Trong', avail.available_count, 'var(--accent-green)'],
+          ['&#128308; Dang dung', avail.occupied_count, 'var(--accent-red)'],
+          ['&#128993; Dat truoc', avail.reserved_count, 'var(--gold)'],
+          ['&#128205; Tong so ban', avail.total_count, 'var(--text-secondary)']
+        ].map(([label, count, color]) => `
+          <div style="background:rgba(255,255,255,0.04);border:1px solid var(--border-glass);border-radius:var(--radius-md);padding:12px 20px;text-align:center">
+            <div style="font-size:1.6rem;font-weight:800;color:${color}">${count}</div>
+            <div style="font-size:.75rem;color:var(--text-muted)">${label}</div>
+          </div>`).join('');
+
+        // Group tables by zone
+        const zones = {indoor:[],outdoor:[],vip:[]};
+        tables.forEach(t => { if(zones[t.location]) zones[t.location].push(t); else zones.indoor.push(t); });
+        ['indoor','outdoor','vip'].forEach(zone => {
+          document.getElementById(zone+'-tables').innerHTML = zones[zone].map(t=>`
+            <div class="table-card ${t.status}" onclick="openTableModal(${t.id},'${t.status}','${t.number}','${t.capacity}','${t.location||zone}')">
+              <div class="table-num-admin">${t.number}</div>
+              <div style="font-size:.8rem;color:var(--text-muted)">${t.capacity} cho</div>
+              <div style="margin-top:10px">${t.status==='available'?'<span style="color:var(--accent-green)">Trong</span>':t.status==='occupied'?'<span style="color:var(--accent-red)">Dang dung</span>':'<span style="color:var(--gold)">Dat truoc</span>'}</div>
+            </div>`).join('') || '<p style="color:var(--text-muted);font-size:.875rem">Khong co ban</p>';
+        });
+      } catch(e) { showToast('Loi tai du lieu ban','error'); }
+    }
+
+    function openTableModal(id,status,num,cap,loc) {
+      selectedTableId = id;
+      document.getElementById('modal-table-title').textContent = 'Ban so '+num;
+      document.getElementById('modal-table-body').innerHTML = `<div class="grid-2" style="gap:16px"><div><div style="font-size:.8rem;color:var(--text-muted)">Suc chua</div><div style="font-weight:600">${cap} nguoi</div></div><div><div style="font-size:.8rem;color:var(--text-muted)">Khu vuc</div><div style="font-weight:600">${loc}</div></div><div><div style="font-size:.8rem;color:var(--text-muted)">Trang thai</div><div>${getStatusBadge(status)}</div></div></div>`;
+      document.getElementById('table-modal').classList.remove('d-none');
+    }
+
+    async function changeTableStatus(status) {
+      if (!selectedTableId) return;
+      try {
+        await api.patch('/tables/'+selectedTableId+'/status', {status});
+        showToast('Cap nhat thanh cong','success');
+        closeModal(); loadTables();
+      } catch(e) { showToast('Loi: '+e.message,'error'); }
+    }
+
+    async function deleteTable() {
+      if (!selectedTableId) return;
+      if (!confirm('Ban co chac muon xoa ban nay? Hanh dong nay khong the hoan tac.')) return;
+      try {
+        await api.delete('/tables/'+selectedTableId);
+        showToast('Da xoa ban','success');
+        closeModal(); loadTables();
+      } catch(e) { showToast('Loi: '+e.message,'error'); }
+    }
+
+    function closeModal() { document.getElementById('table-modal').classList.add('d-none'); selectedTableId = null; }
+    document.getElementById('table-modal').addEventListener('click', e=>{ if(e.target===e.currentTarget) closeModal(); });
+
+    // --- Add Table ---
+    function openAddTableModal() {
+      document.getElementById('new-table-number').value = '';
+      document.getElementById('new-table-capacity').value = '';
+      document.getElementById('new-table-location').value = 'indoor';
+      document.getElementById('add-table-error').style.display = 'none';
+      document.getElementById('add-table-modal').classList.remove('d-none');
+    }
+    function closeAddTableModal() { document.getElementById('add-table-modal').classList.add('d-none'); }
+
+    async function submitAddTable() {
+      const number = parseInt(document.getElementById('new-table-number').value);
+      const capacity = parseInt(document.getElementById('new-table-capacity').value);
+      const location = document.getElementById('new-table-location').value;
+      const errEl = document.getElementById('add-table-error');
+      errEl.style.display = 'none';
+      if (!number || number < 1) { errEl.textContent = 'Vui long nhap so ban hop le'; errEl.style.display = 'block'; return; }
+      if (!capacity || capacity < 1) { errEl.textContent = 'Vui long nhap suc chua hop le'; errEl.style.display = 'block'; return; }
+      try {
+        await api.post('/tables', { number, capacity, location });
+        showToast('Da tao ban ' + number + ' thanh cong!', 'success');
+        closeAddTableModal();
+        loadTables();
+      } catch(e) {
+        errEl.textContent = 'Loi: ' + e.message;
+        errEl.style.display = 'block';
+      }
+    }
+
+    // --- Edit Table ---
+    let currentEditTable = null;
+    function openEditTableModal() {
+      if (!selectedTableId) return;
+      const tid = selectedTableId;
+      closeModal(); // Dong modal chi tiet, tuong duong vic clear selectedTableId
+      
+      api.get('/tables/'+tid).then(t => {
+        currentEditTable = t;
+        document.getElementById('edit-table-number').value = t.number;
+        document.getElementById('edit-table-capacity').value = t.capacity;
+        document.getElementById('edit-table-location').value = t.location || 'indoor';
+        document.getElementById('edit-table-error').style.display = 'none';
+        document.getElementById('edit-table-modal').classList.remove('d-none');
+      }).catch(e => showToast('Khong lay duoc thong tin ban','error'));
+    }
+    function closeEditTableModal() { document.getElementById('edit-table-modal').classList.add('d-none'); currentEditTable = null; }
+
+    async function submitEditTable() {
+      const number = parseInt(document.getElementById('edit-table-number').value);
+      const capacity = parseInt(document.getElementById('edit-table-capacity').value);
+      const location = document.getElementById('edit-table-location').value;
+      const errEl = document.getElementById('edit-table-error');
+      errEl.style.display = 'none';
+      if (!number || number < 1) { errEl.textContent = 'Vui long nhap so ban hop le'; errEl.style.display = 'block'; return; }
+      if (!capacity || capacity < 1) { errEl.textContent = 'Vui long nhap suc chua hop le'; errEl.style.display = 'block'; return; }
+      try {
+        await api.patch('/tables/'+currentEditTable.id, { number, capacity, location });
+        showToast('Da cap nhat ban!', 'success');
+        closeEditTableModal();
+        loadTables();
+      } catch(e) {
+        errEl.textContent = 'Loi: ' + e.message;
+        errEl.style.display = 'block';
+      }
+    }
+
+    loadTables();
+    setInterval(loadTables, 15000);
+  </script>
+</body>
+</html>
+
+

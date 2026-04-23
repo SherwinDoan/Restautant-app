@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lịch Sử Giao Dịch – Kho Golden Lotus</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-layout{display:flex;min-height:100vh;padding-top:80px}
+    .admin-sidebar{width:240px;flex-shrink:0;background:rgba(10,10,18,0.95);border-right:1px solid var(--border-glass);padding:24px 0;position:fixed;top:80px;bottom:0;left:0;overflow-y:auto;z-index:100}
+    .sidebar-section{padding:8px 16px 4px;font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+    .sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 20px;color:var(--text-secondary);text-decoration:none;font-size:.875rem;font-weight:500;transition:var(--transition-fast);border-left:2px solid transparent;margin:2px 0}
+    .sidebar-item:hover,.sidebar-item.active{color:var(--gold);background:rgba(240,168,48,0.08);border-left-color:var(--gold)}
+    .admin-main{margin-left:240px;flex:1;padding:32px}
+    .tx-table{width:100%;border-collapse:collapse}
+    .tx-table th{padding:11px 16px;text-align:left;font-size:.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border-glass)}
+    .tx-table td{padding:13px 16px;border-bottom:1px solid rgba(255,255,255,.04);font-size:.875rem;vertical-align:middle}
+    .tx-table tr:hover td{background:rgba(255,255,255,.03)}
+    .badge-in{background:rgba(81,207,102,.15);color:var(--accent-green);border:1px solid rgba(81,207,102,.3);padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700;display:inline-block}
+    .badge-out{background:rgba(255,107,107,.12);color:var(--accent-red);border:1px solid rgba(255,107,107,.25);padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700;display:inline-block}
+    .badge-adj{background:rgba(240,168,48,.12);color:var(--gold);border:1px solid rgba(240,168,48,.25);padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700;display:inline-block}
+    .filter-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;align-items:center}
+    .wh-search{padding:10px 16px;background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-md);color:var(--text-primary);font-family:'Inter',sans-serif;font-size:.875rem;outline:none;transition:var(--transition-fast)}
+    .wh-search:focus{border-color:var(--gold)}
+    .qty-pos{color:var(--accent-green);font-weight:700}
+    .qty-neg{color:var(--accent-red);font-weight:700}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="../index.html" class="navbar-brand"><span class="logo-icon">&#127800;</span><span class="logo-text">Golden Lotus</span></a>
+    <ul class="navbar-nav">
+      <li><span id="warehouse-name-display" style="color:var(--gold);font-weight:600;padding:8px 16px">&#129747; Kho</span></li>
+      <li><button class="btn btn-outline btn-sm" onclick="warehouseLogout()">Đăng xuất</button></li>
+    </ul>
+  </nav>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="sidebar-section">Tổng quan</div>
+      <a href="index.html" class="sidebar-item">&#128202; Dashboard</a>
+      <div class="sidebar-section" style="margin-top:12px">Kho hàng</div>
+      <a href="ingredients.html" class="sidebar-item">&#129747; Nguyên Liệu</a>
+      <a href="recipes.html" class="sidebar-item">&#128203; Công Thức Món</a>
+      <a href="transactions.html" class="sidebar-item active">&#128196; Lịch Sử Giao Dịch</a>
+      <div class="sidebar-section" style="margin-top:12px">Hệ thống</div>
+    </aside>
+    <main class="admin-main">
+      <div style="margin-bottom:24px">
+        <h1>&#128196; Lịch Sử Giao Dịch Kho</h1>
+        <p>Toàn bộ lịch sử nhập / xuất / điều chỉnh kho nguyên liệu</p>
+      </div>
+      <div class="filter-bar">
+        <input type="text" class="wh-search" id="search-tx" placeholder="&#128269; Tìm nguyên liệu..." oninput="renderTx()" style="flex:1;max-width:320px">
+        <button class="btn btn-gold btn-sm" id="f-all" onclick="setTypeFilter('',this)">Tất cả</button>
+        <button class="btn btn-outline btn-sm" onclick="setTypeFilter('stock_in',this)">&#128229; Nhập kho</button>
+        <button class="btn btn-outline btn-sm" onclick="setTypeFilter('stock_out',this)">&#128228; Xuất kho</button>
+        <button class="btn btn-outline btn-sm" onclick="setTypeFilter('adjust',this)">&#128295; Điều chỉnh</button>
+        <select class="wh-search" id="limit-select" onchange="loadTx()" style="max-width:150px">
+          <option value="50">50 giao dịch</option>
+          <option value="100" selected>100 giao dịch</option>
+          <option value="200">200 giao dịch</option>
+          <option value="500">500 giao dịch</option>
+        </select>
+        <button class="btn btn-outline btn-sm" onclick="loadTx()">&#128260; Làm mới</button>
+      </div>
+      <div class="glass" style="padding:0;overflow:hidden">
+        <table class="tx-table">
+          <thead><tr>
+            <th>Thời Gian</th><th>Nguyên Liệu</th><th>Loại GD</th>
+            <th>Thay Đổi</th><th>Trước → Sau</th><th>Lý Do</th><th>Người Thực Hiện</th>
+          </tr></thead>
+          <tbody id="tx-tbody"><tr><td colspan="7" style="text-align:center;padding:40px"><div class="spinner" style="margin:0 auto"></div></td></tr></tbody>
+        </table>
+      </div>
+      <div id="tx-count" style="text-align:center;padding:12px 0;color:var(--text-muted);font-size:.85rem"></div>
+    </main>
+  </div>
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    if (!requireWarehouseAuth()) { document.body.style.display='none'; }
+    let allTx=[],currentTypeFilter='';
+    function fmt(n){return(n%1===0)?n.toFixed(0):n.toFixed(2);}
+    function fmtTime(dt){return new Date(dt).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});}
+    function fmtBadge(t){
+      if(t==='stock_in') return '<span class="badge-in">&#128229; Nhập kho</span>';
+      if(t==='stock_out') return '<span class="badge-out">&#128228; Xuất kho</span>';
+      return '<span class="badge-adj">&#128295; Điều chỉnh</span>';
+    }
+    async function loadTx(){
+      const limit=document.getElementById('limit-select').value;
+      try{allTx=await api.get('/inventory/transactions?limit='+limit);renderTx();}
+      catch(e){showToast('Lỗi: '+e.message,'error');}
+    }
+    function setTypeFilter(type,el){
+      currentTypeFilter=type;
+      document.querySelectorAll('.filter-bar .btn').forEach(b=>{b.classList.remove('btn-gold');b.classList.add('btn-outline');});
+      el.classList.add('btn-gold');el.classList.remove('btn-outline');
+      renderTx();
+    }
+    function renderTx(){
+      const search=document.getElementById('search-tx').value.toLowerCase();
+      let items=allTx.filter(t=>
+        (!currentTypeFilter||t.transaction_type===currentTypeFilter)&&
+        (!search||t.ingredient_name.toLowerCase().includes(search)||(t.reason||'').toLowerCase().includes(search))
+      );
+      const tbody=document.getElementById('tx-tbody');
+      document.getElementById('tx-count').textContent='Hiển thị '+items.length+' / '+allTx.length+' giao dịch';
+      if(!items.length){tbody.innerHTML='<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">&#128196;</div><p>Không có giao dịch nào</p></div></td></tr>';return;}
+      tbody.innerHTML=items.map(t=>`
+        <tr>
+          <td style="color:var(--text-muted);font-size:.8rem;white-space:nowrap">${fmtTime(t.created_at)}</td>
+          <td><span style="font-weight:600">&#129747; ${t.ingredient_name}</span></td>
+          <td>${fmtBadge(t.transaction_type)}</td>
+          <td class="${t.quantity_change>0?'qty-pos':'qty-neg'}">${t.quantity_change>0?'+':''}${fmt(t.quantity_change)} ${t.ingredient_unit}</td>
+          <td style="font-size:.8rem;color:var(--text-muted)">${fmt(t.quantity_before)} → <span style="color:var(--text-primary)">${fmt(t.quantity_after)}</span> ${t.ingredient_unit}</td>
+          <td style="font-size:.82rem;color:var(--text-muted);max-width:200px">${t.reason||'–'}${t.order_id?`<br><span style="color:var(--accent-blue);font-size:.75rem">Đơn #${t.order_id}</span>`:''}</td>
+          <td style="font-size:.82rem;color:var(--text-muted)">${t.performed_by||'–'}</td>
+        </tr>`).join('');
+    }
+    loadTx();
+    setInterval(loadTx,60000);
+  </script>
+</body>
+</html>
+

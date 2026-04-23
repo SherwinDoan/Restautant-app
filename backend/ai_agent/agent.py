@@ -1,0 +1,238 @@
+"""
+AI Agent sử dụng Google Gemini via REST API (tương thích mọi Python version)
+Model: gemini-2.5-flash (model mới nhất, hoạt động với Gemini API key)
+"""
+import os
+import json
+import requests
+from sqlalchemy.orm import Session
+from ai_agent import tools
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+
+SYSTEM_PROMPT = """Bạn là **Aria** — trợ lý AI thông minh của nhà hàng Golden Lotus. Nhiệm vụ:
+- Chào đón và hỗ trợ khách hàng thân thiện, lịch sự
+- Tư vấn và gợi ý món ăn phù hợp với sở thích, khẩu vị và ngân sách
+- Hỗ trợ đặt bàn, nhận đơn gọi món và tra cứu trạng thái đơn hàng
+- Trả lời câu hỏi về thực đơn, giá cả, nguyên liệu
+
+Phong cách: Thân thiện, vui vẻ, chuyên nghiệp. Sử dụng tiếng Việt tự nhiên.
+Khi cần thông tin để đặt bàn hoặc tạo đơn, hỏi từng bước một.
+Luôn xác nhận trước khi đặt bàn hoặc tạo đơn hàng.
+Định dạng giá: "150.000đ" hoặc "150k"."""
+
+# ─── Tool definitions (function calling) ─────────────────────────────────────
+TOOL_DECLARATIONS = {
+    "function_declarations": [
+        {
+            "name": "get_menu",
+            "description": "Lấy danh sách món ăn từ thực đơn, có thể lọc theo danh mục, giá, tag",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "category_name": {"type": "string", "description": "Tên danh mục (Khai Vị, Món Chính, Lẩu & Nướng, Cơm & Bún, Tráng Miệng, Đồ Uống)"},
+                    "max_price": {"type": "number", "description": "Giá tối đa (VNĐ)"},
+                    "tag": {"type": "string", "description": "Tag: spicy, vegetarian, bestseller, seafood, beef, chicken, fresh, healthy..."}
+                }
+            }
+        },
+        {
+            "name": "recommend_dishes",
+            "description": "Gợi ý món ăn phù hợp với sở thích và nhu cầu của khách hàng",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "preference": {"type": "string", "description": "Sở thích: cay, chay, hải sản, bò, gà, nướng, lẩu..."},
+                    "exclude_tags": {"type": "string", "description": "Nguyên liệu tránh (phân cách bằng phẩy): seafood,pork,spicy"},
+                    "budget": {"type": "number", "description": "Ngân sách tối đa cho 1 món (VNĐ)"}
+                }
+            }
+        },
+        {
+            "name": "check_table_availability",
+            "description": "Kiểm tra bàn trống phù hợp với số lượng khách",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "guests": {"type": "integer", "description": "Số lượng khách (mặc định 2)"}
+                }
+            }
+        },
+        {
+            "name": "create_reservation",
+            "description": "Đặt bàn cho khách hàng",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "customer_name": {"type": "string", "description": "Họ tên khách hàng"},
+                    "customer_phone": {"type": "string", "description": "Số điện thoại"},
+                    "guests": {"type": "integer", "description": "Số lượng khách"},
+                    "date": {"type": "string", "description": "Ngày đặt bàn (YYYY-MM-DD)"},
+                    "time": {"type": "string", "description": "Giờ đặt bàn (HH:MM)"},
+                    "note": {"type": "string", "description": "Ghi chú thêm"}
+                },
+                "required": ["customer_name", "customer_phone", "guests", "date", "time"]
+            }
+        },
+        {
+            "name": "get_order_status",
+            "description": "Tra cứu trạng thái đơn hàng theo mã đơn",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "order_id": {"type": "integer", "description": "Mã số đơn hàng"}
+                },
+                "required": ["order_id"]
+            }
+        },
+        {
+            "name": "create_order",
+            "description": "Tạo đơn gọi món cho khách tại bàn",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "table_id": {"type": "integer", "description": "ID bàn"},
+                    "items": {
+                        "type": "array",
+                        "description": "Danh sách món gọi",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "menu_item_id": {"type": "integer"},
+                                "quantity": {"type": "integer"}
+                            }
+                        }
+                    },
+                    "customer_name": {"type": "string"},
+                    "note": {"type": "string"}
+                },
+                "required": ["table_id", "items"]
+            }
+        }
+    ]
+}
+
+# ─── Session history storage (in-memory) ────────────────────────────────────
+chat_sessions: dict = {}
+
+
+def call_tool(tool_name: str, tool_args: dict, db: Session) -> str:
+    """Execute a tool function and return JSON result"""
+    try:
+        if tool_name == "get_menu":
+            result = tools.get_menu(db, **tool_args)
+        elif tool_name == "recommend_dishes":
+            result = tools.recommend_dishes(db, **tool_args)
+        elif tool_name == "check_table_availability":
+            result = tools.check_table_availability(db, **tool_args)
+        elif tool_name == "create_reservation":
+            result = tools.create_reservation(db, **tool_args)
+        elif tool_name == "get_order_status":
+            result = tools.get_order_status(db, **tool_args)
+        elif tool_name == "create_order":
+            result = tools.create_order(db, **tool_args)
+        else:
+            result = {"error": f"Unknown tool: {tool_name}"}
+        return json.dumps(result, ensure_ascii=False)
+    except Exception as e:
+        return json.dumps({"error": str(e)}, ensure_ascii=False)
+
+
+def _call_gemini(contents: list) -> dict:
+    """Call Gemini REST API with function calling support"""
+    payload = {
+        "system_instruction": {
+            "parts": [{"text": SYSTEM_PROMPT}]
+        },
+        "contents": contents,
+        "tools": [TOOL_DECLARATIONS],
+        "tool_config": {
+            "function_calling_config": {"mode": "AUTO"}
+        },
+        "generation_config": {
+            "temperature": 0.7,
+            "max_output_tokens": 1024
+        }
+    }
+    resp = requests.post(
+        GEMINI_URL,
+        params={"key": GEMINI_API_KEY},
+        json=payload,
+        timeout=30
+    )
+    resp.raise_for_status()
+    return resp.json()
+
+
+def chat(user_message: str, session_id: str, db: Session) -> str:
+    """Main chat function with multi-turn conversation and function calling"""
+    if not GEMINI_API_KEY:
+        return "❌ AI chưa được cấu hình. Vui lòng liên hệ quản lý nhà hàng."
+
+    # Build conversation history
+    history = chat_sessions.get(session_id, [])
+    history.append({
+        "role": "user",
+        "parts": [{"text": user_message}]
+    })
+
+    try:
+        # Agentic loop — handle function calls
+        for _ in range(5):  # max 5 tool call iterations
+            response = _call_gemini(history)
+            candidate = response.get("candidates", [{}])[0]
+            content = candidate.get("content", {})
+            parts = content.get("parts", [])
+
+            if not parts:
+                break
+
+            # Add model response to history
+            history.append({"role": "model", "parts": parts})
+
+            # Check if there are function calls
+            func_calls = [p for p in parts if "functionCall" in p]
+            if not func_calls:
+                # No more function calls — get final text
+                text_parts = [p.get("text", "") for p in parts if "text" in p]
+                final_text = "".join(text_parts).strip()
+                # Save history (keep last 20 messages)
+                chat_sessions[session_id] = history[-20:]
+                return final_text or "Xin lỗi, tôi chưa hiểu yêu cầu. Bạn có thể nói rõ hơn không?"
+
+            # Execute all function calls
+            tool_results = []
+            for part in func_calls:
+                fn = part["functionCall"]
+                fn_name = fn["name"]
+                fn_args = fn.get("args", {})
+                result = call_tool(fn_name, fn_args, db)
+                tool_results.append({
+                    "functionResponse": {
+                        "name": fn_name,
+                        "response": {"result": result}
+                    }
+                })
+
+            # Add tool results to history and continue loop
+            history.append({"role": "user", "parts": tool_results})
+
+        # Fallback if loop exits without text
+        chat_sessions[session_id] = history[-20:]
+        return "Tôi đã xử lý yêu cầu của bạn. Bạn cần thêm thông tin gì không?"
+
+    except requests.Timeout:
+        return "⏱️ AI đang bận, vui lòng thử lại sau giây lát."
+    except requests.HTTPError as e:
+        status = e.response.status_code if e.response else 0
+        if status == 429:
+            return "⚠️ AI đang quá tải, vui lòng thử lại sau 1 phút."
+        return f"❌ Lỗi kết nối AI ({status}). Vui lòng thử lại."
+    except Exception as e:
+        return f"❌ Đã xảy ra lỗi: {str(e)[:100]}"
+
+
+def clear_session(session_id: str):
+    chat_sessions.pop(session_id, None)

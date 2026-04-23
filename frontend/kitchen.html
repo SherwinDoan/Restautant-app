@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Màn Hình Bếp (KDS) - Golden Lotus</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body {
+      background: #0a0a0f;
+      color: #fff;
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Header KDS */
+    .kds-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      background: rgba(18, 18, 28, 0.95);
+      border-bottom: 1px solid var(--border-glass);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .kds-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .kds-stats {
+      display: flex;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .kds-stat-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .kds-stat-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+    }
+
+    .kds-stat-label {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .kds-clock {
+      font-size: 1.8rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+    }
+
+    /* Filters */
+    .kds-filters {
+      display: flex;
+      gap: 12px;
+      padding: 16px 24px;
+      background: rgba(10, 10, 15, 0.8);
+      overflow-x: auto;
+    }
+
+    .filter-btn {
+      padding: 8px 20px;
+      border-radius: 50px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .filter-btn:hover,
+    .filter-btn.active {
+      background: rgba(240, 168, 48, 0.15);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    /* Grid */
+    .kds-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      padding: 24px;
+      align-items: start;
+    }
+
+    @media(max-width: 1200px) {
+      .kds-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media(max-width: 768px) {
+      .kds-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Order Card */
+    .order-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.3s ease, opacity 0.3s;
+    }
+
+    .order-card.delayed {
+      opacity: 0.5;
+      order: 999;
+      /* Pushes to the end of the CSS grid */
+    }
+
+    .order-header {
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      border-left: 4px solid var(--border-glass);
+    }
+
+    /* Timer colors */
+    .timer-green .order-header {
+      border-left-color: var(--accent-green);
+      background: rgba(81, 207, 102, 0.05);
+    }
+
+    .timer-yellow .order-header {
+      border-left-color: var(--gold);
+      background: rgba(240, 168, 48, 0.05);
+    }
+
+    .timer-red .order-header {
+      border-left-color: var(--accent-red);
+      background: rgba(255, 107, 107, 0.08);
+    }
+
+    .timer-badge {
+      padding: 4px 10px;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .timer-green .timer-badge {
+      color: var(--accent-green);
+      background: rgba(81, 207, 102, 0.1);
+    }
+
+    .timer-yellow .timer-badge {
+      color: var(--gold);
+      background: rgba(240, 168, 48, 0.1);
+    }
+
+    .timer-red .timer-badge {
+      color: var(--accent-red);
+      background: rgba(255, 107, 107, 0.15);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% {
+        box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.4);
+      }
+
+      70% {
+        box-shadow: 0 0 0 6px rgba(255, 107, 107, 0);
+      }
+
+      100% {
+        box-shadow: 0 0 0 0 rgba(255, 107, 107, 0);
+      }
+    }
+
+    .order-id {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .order-meta {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .order-type-badge {
+      font-size: 0.75rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      margin-left: 8px;
+    }
+
+    .order-items {
+      padding: 12px 16px;
+      flex: 1;
+      overflow-y: auto;
+      max-height: 400px;
+    }
+
+    .item-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px dashed rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .item-row:last-child {
+      border-bottom: none;
+    }
+
+    .item-checkbox {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 2px solid var(--border-glass);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+      transition: all 0.2s;
+    }
+
+    .item-row.done .item-checkbox {
+      background: var(--accent-green);
+      border-color: var(--accent-green);
+    }
+
+    .item-row.done .item-checkbox::after {
+      content: '✓';
+      color: #000;
+      font-weight: 800;
+    }
+
+    .item-qty {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--gold);
+      min-width: 28px;
+    }
+
+    .item-details {
+      flex: 1;
+    }
+
+    .item-name {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      transition: all 0.2s;
+    }
+
+    .item-note {
+      font-size: 0.85rem;
+      color: #ffda79;
+      background: rgba(255, 218, 121, 0.1);
+      padding: 4px 8px;
+      border-radius: 4px;
+      display: inline-block;
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    .item-row.done .item-name {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .item-row.done .item-qty {
+      color: var(--text-muted);
+    }
+
+    .item-row.done .item-note {
+      opacity: 0.5;
+    }
+
+    .order-actions {
+      display: flex;
+      gap: 10px;
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.2);
+      border-top: 1px solid var(--border-glass);
+    }
+
+    .btn-action {
+      flex: 1;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      font-weight: 700;
+      font-size: 0.95rem;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn-confirm {
+      background: linear-gradient(135deg, #4dabf7, #339af0);
+      color: #fff;
+    }
+
+    .btn-confirm:hover {
+      background: linear-gradient(135deg, #339af0, #228be6);
+      transform: translateY(-2px);
+    }
+
+    .btn-cook {
+      background: linear-gradient(135deg, #f0a830, #e67700);
+      color: #000;
+    }
+
+    .btn-cook:hover {
+      background: linear-gradient(135deg, #e67700, #d35400);
+      transform: translateY(-2px);
+    }
+
+    .btn-complete {
+      background: var(--accent-green);
+      color: #000;
+    }
+
+    .btn-complete:hover {
+      background: #40c057;
+      transform: translateY(-2px);
+    }
+
+    .btn-delay {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    .btn-delay:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    /* Status badge on card */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 50px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .status-pending {
+      background: rgba(255, 107, 107, 0.15);
+      color: #ff6b6b;
+    }
+
+    .status-confirmed {
+      background: rgba(77, 171, 247, 0.15);
+      color: #4dabf7;
+    }
+
+    .status-preparing {
+      background: rgba(240, 168, 48, 0.15);
+      color: var(--gold);
+    }
+
+    /* Utility classes */
+    .empty-kds {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Header -->
+  <header class="kds-header">
+    <div class="kds-title">
+      <span style="font-size: 2rem;">👨‍🍳</span>
+      <div>
+        <div>Màn Hình Bếp</div>
+        <div style="font-size: 0.8rem; font-weight: 500; color: var(--text-muted);">Golden Lotus KDS</div>
+      </div>
+    </div>
+
+    <div class="kds-stats">
+      <div class="kds-stat-item">
+        <div class="kds-stat-value" id="pending-count" style="color: var(--accent-red);">0</div>
+        <div class="kds-stat-label">Chờ chế biến</div>
+      </div>
+      <div class="kds-stat-item">
+        <div class="kds-stat-value" id="completed-count" style="color: var(--accent-green);">0</div>
+        <div class="kds-stat-label">Đã xong (Hôm nay)</div>
+      </div>
+      <div style="width: 1px; height: 40px; background: var(--border-glass); margin: 0 10px;"></div>
+      <div class="kds-clock" id="kds-clock">00:00:00</div>
+    </div>
+  </header>
+
+  <!-- Filters -->
+  <div class="kds-filters" id="kds-filters">
+    <button class="filter-btn active" data-filter="all">🍽 Tất cả đơn đang xử lý</button>
+    <button class="filter-btn" data-filter="done">✅ Hoàn thành (Gần đây)</button>
+  </div>
+
+  <!-- Main Grid -->
+  <div class="kds-grid" id="kds-grid">
+    <div class="empty-kds">
+      <div class="spinner" style="margin: 0 auto 20px;"></div>
+      <p>Đang tải đơn hàng...</p>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    // Kitchen access control - only chef and admin can access
+    const staffInfo = getStaffInfo();
+    const adminToken = sessionStorage.getItem('admin_token');
+
+    // Check if user is chef or admin
+    const isChef = staffInfo && staffInfo.role === 'chef';
+    const isAdmin = adminToken ? true : false;
+
+    if (!isChef && !isAdmin) {
+      alert('❌ Bạn không có quyền truy cập trang này!\nChỉ bếp trưởng và quản lý mới có thể xem KDS.');
+      window.location.href = 'staff.html';
+    }
+  </script>
+  <script>
+    // Constants
+    const REFRESH_INTERVAL = 10000; // 10s
+    let orders = { active: [], done: [] };
+    let currentFilter = 'all';
+    let delayedOrders = new Set();
+
+    // Clock
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('kds-clock').textContent = now.toLocaleTimeString('vi-VN', { hour12: false });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Filter Logic
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        currentFilter = e.target.dataset.filter;
+        renderGrid();
+      });
+    });
+
+    // Fetch Orders
+    async function fetchOrders() {
+      try {
+        // Fetch pending, confirmed, preparing and served orders
+        // (Typically Kitchen starts working on 'confirmed' or 'preparing')
+        const [pending, confirmed, preparing, served] = await Promise.all([
+          api.get('/orders?status=pending'),
+          api.get('/orders?status=confirmed'),
+          api.get('/orders?status=preparing'),
+          api.get('/orders?status=served')
+        ]);
+
+        let allActive = [...pending, ...confirmed, ...preparing];
+
+        // Sort active by oldest first
+        allActive.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+        // Sort served by newest first, limited to recent 20
+        let doneOrders = served.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 20);
+
+        orders = {
+          active: allActive,
+          done: doneOrders
+        };
+
+        // Update stats
+        document.getElementById('pending-count').textContent = allActive.length;
+        document.getElementById('completed-count').textContent = served.length;
+
+        renderGrid();
+      } catch (err) {
+        console.error("Lỗi tải đơn:", err);
+      }
+    }
+
+    // Render Grid
+    function renderGrid() {
+      const grid = document.getElementById('kds-grid');
+      let displayOrders = currentFilter === 'done' ? orders.done : orders.active;
+
+      if (!displayOrders || displayOrders.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-kds">
+            <div style="font-size: 3rem; margin-bottom: 16px;">✨</div>
+            <h2>Không có đơn hàng nào</h2>
+            <p>Tuyệt vời! Bếp đang rảnh rỗi.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const now = new Date();
+      let html = '';
+
+      displayOrders.forEach(order => {
+        const orderDate = new Date(order.created_at);
+        const waitMinutes = Math.floor((now - orderDate) / 60000);
+
+        let timerClass = 'timer-green';
+        if (waitMinutes >= 15) timerClass = 'timer-red';
+        else if (waitMinutes >= 5) timerClass = 'timer-yellow';
+
+        // Order Type Identification
+        const isOnline = order.note && order.note.includes('[Online');
+        const orderType = isOnline ? 'Online' : (order.table_id ? 'Tại Bàn' : 'Khác');
+
+        const isDelayed = delayedOrders.has(order.id);
+        const delayedClass = isDelayed ? 'delayed' : '';
+        const isDoneTab = currentFilter === 'done';
+        const orderStatus = order.status; // pending | confirmed | preparing | served
+
+        // Status badge
+        const statusMap = {
+          pending: { label: '⏳ Chờ xác nhận', cls: 'status-pending' },
+          confirmed: { label: '✅ Đã xác nhận', cls: 'status-confirmed' },
+          preparing: { label: '🍳 Đang chế biến', cls: 'status-preparing' },
+        };
+        const statusInfo = statusMap[orderStatus] || { label: orderStatus, cls: '' };
+
+        // Build HTML for items
+        const itemsHtml = order.items.map((item, idx) => {
+          return `
+            <div class="item-row" onclick="toggleItemDone(this)">
+              <div class="item-checkbox"></div>
+              <div class="item-qty">${item.quantity}x</div>
+              <div class="item-details">
+                <div class="item-name">${item.menu_item?.name || 'Món ăn'}</div>
+                ${item.note ? `<div class="item-note">${item.note}</div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Build HTML for card
+        html += `
+          <div class="order-card ${timerClass} ${delayedClass}" id="order-card-${order.id}">
+            <div class="order-header">
+              <div>
+                <div class="order-id">#${String(order.id).padStart(4, '0')} <span class="order-type-badge">${orderType}</span></div>
+                <div class="order-meta">
+                  ${order.table_id ? `Bàn ${order.table_id}` : (order.customer_name || 'Khách vãng lai')}
+                  ${order.note && !isOnline ? `<br><span style="color:#ffda79;font-size:0.8rem">Ghi chú: ${order.note}</span>` : ''}
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+                <div class="timer-badge">⏱ ${waitMinutes}p</div>
+                ${!isDoneTab ? `<span class="status-badge ${statusInfo.cls}">${statusInfo.label}</span>` : ''}
+              </div>
+            </div>
+            
+            <div class="order-items">
+              ${itemsHtml}
+            </div>
+            
+            ${!isDoneTab ? `
+            <div class="order-actions">
+              ${orderStatus === 'pending' ? `
+                <button class="btn-action btn-delay" onclick="delayOrder(${order.id}, event)">⏳ Trì hoãn</button>
+                <button class="btn-action btn-confirm" onclick="advanceOrder(${order.id}, 'confirmed', event)">✅ Xác nhận</button>
+              ` : orderStatus === 'confirmed' ? `
+                <button class="btn-action btn-delay" onclick="delayOrder(${order.id}, event)">⏳ Trì hoãn</button>
+                <button class="btn-action btn-cook" onclick="advanceOrder(${order.id}, 'preparing', event)">🍳 Bắt đầu chế biến</button>
+              ` : orderStatus === 'preparing' ? `
+                <button class="btn-action btn-complete" onclick="advanceOrder(${order.id}, 'served', event)">🏁 Hoàn thành</button>
+              ` : ''}
+            </div>
+            ` : `
+            <div class="order-actions">
+              <div style="flex:1; text-align:center; color: var(--accent-green); font-weight:700; padding: 12px;">✅ Đã phục vụ</div>
+            </div>
+            `}
+          </div>
+        `;
+      });
+
+      grid.innerHTML = html;
+    }
+
+    // Global Interactions
+    window.toggleItemDone = function (el) {
+      el.classList.toggle('done');
+    };
+
+    window.delayOrder = function (id, event) {
+      event.stopPropagation();
+      if (delayedOrders.has(id)) {
+        delayedOrders.delete(id);
+      } else {
+        delayedOrders.add(id);
+      }
+      renderGrid();
+    };
+
+    // Advance order to next status
+    window.advanceOrder = async function (id, nextStatus, event) {
+      event.stopPropagation();
+      try {
+        await api.patch(`/orders/${id}/status`, { status: nextStatus });
+
+        // Nếu xác nhận (confirmed) → trừ nguyên liệu kho ngay lập tức
+        if (nextStatus === 'confirmed') {
+          const order = orders.active.find(o => o.id === id);
+          if (order && order.items) {
+            for (const item of order.items) {
+              if (item.menu_item?.id) {
+                try {
+                  await api.post('/warehouse/deduct-ingredients', {
+                    menu_item_id: item.menu_item.id,
+                    quantity: item.quantity
+                  });
+                } catch (err) {
+                  console.warn('Cảnh báo: Không thể trừ nguyên liệu', err);
+                }
+              }
+            }
+          }
+          showToast('✅ Đã xác nhận đơn! Nguyên liệu đã được trừ.', 'success');
+        } else if (nextStatus === 'served') {
+          // Ẩn card ngay lập tức khi hoàn thành
+          const card = document.getElementById(`order-card-${id}`);
+          if (card) card.style.display = 'none';
+          delayedOrders.delete(id);
+          showToast('🏁 Đơn hoàn thành!', 'success');
+        } else {
+          const labels = { preparing: 'Bắt đầu chế biến!' };
+          showToast(`✅ ${labels[nextStatus] || nextStatus}`, 'success');
+        }
+
+        fetchOrders();
+      } catch (err) {
+        showToast('❌ Lỗi: ' + err.message, 'error');
+      }
+    };
+
+    // Initialization
+    fetchOrders();
+    setInterval(fetchOrders, REFRESH_INTERVAL);
+
+  </script>
+</body>
+
+</html>

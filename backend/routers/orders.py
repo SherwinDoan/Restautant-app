@@ -1,0 +1,179 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+from typing import List, Optional
+from datetime import datetime
+from models import Order, OrderItem, MenuItem, Table, TableStatus, OrderStatus, Payment, PaymentMethod, get_db
+from schemas import OrderCreate, OrderStatusUpdate, OrderOut, PaymentCreate, PaymentOut
+
+router = APIRouter(prefix="/orders", tags=["orders"])
+
+# Lazy import để tránh circular import
+def _award_points(order, db):
+    """Cộng điểm loyalty — chỉ cộng 1 lần duy nhất mỗi đơn (đã có cở kiểm tra trong loyalty router)"""
+    try:
+        from routers.loyalty import award_points_for_order
+        if order.customer_phone:
+            award_points_for_order(order.id, order.customer_phone, order.total, db)
+    except Exception as e:
+        import logging
+        logging.warning(f"[Loyalty] Không thể cộng điểm cho đơn #{order.id}: {e}")
+
+
+@router.post("", response_model=OrderOut)
+def create_order(data: OrderCreate, db: Session = Depends(get_db)):
+    # Validate items
+    if not data.items:
+        raise HTTPException(status_code=400, detail="Đơn hàng phải có ít nhất 1 món")
+
+    total = 0.0
+    order_items = []
+    for item_data in data.items:
+        menu_item = db.query(MenuItem).filter(
+            MenuItem.id == item_data.menu_item_id,
+            MenuItem.is_available == True
+        ).first()
+        if not menu_item:
+            raise HTTPException(status_code=404, detail=f"Không tìm thấy món ID {item_data.menu_item_id}")
+        subtotal = menu_item.price * item_data.quantity
+        total += subtotal
+        order_items.append(OrderItem(
+            menu_item_id=item_data.menu_item_id,
+            quantity=item_data.quantity,
+            price=menu_item.price,
+            note=item_data.note
+        ))
+
+    order = Order(
+        table_id=data.table_id,
+        customer_name=data.customer_name,
+        customer_phone=data.customer_phone,
+        note=data.note,
+        total=total,
+        items=order_items
+    )
+    db.add(order)
+
+    # Update table status if table_id is given
+    if data.table_id:
+        table = db.query(Table).filter(Table.id == data.table_id).first()
+        if table:
+            table.status = TableStatus.occupied
+
+    db.commit()
+    db.refresh(order)
+
+    # Tự động xuất kho ngay lập tức đối với đơn hàng online
+    is_online = not data.table_id or (data.note and '[Online/Giao hàng]' in data.note)
+    if is_online:
+        try:
+            from routers.inventory import deduct_inventory_for_order
+            deduct_inventory_for_order(order.id, order.items, db)
+            db.commit()
+        except Exception as e:
+            import logging
+            logging.warning(f"[Inventory] Không thể xuất kho cho đơn online #{order.id}: {e}")
+
+    return order
+
+
+@router.get("", response_model=List[OrderOut])
+def get_orders(
+    status: Optional[str] = None,
+    table_id: Optional[int] = None,
+    db: Session = Depends(get_db)
+):
+    q = db.query(Order)
+    if status:
+        q = q.filter(Order.status == status)
+    if table_id:
+        q = q.filter(Order.table_id == table_id)
+    return q.order_by(Order.created_at.desc()).all()
+
+
+@router.get("/{order_id}", response_model=OrderOut)
+def get_order(order_id: int, db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
+    return order
+
+
+@router.patch("/{order_id}/status", response_model=OrderOut)
+def update_order_status(order_id: int, data: OrderStatusUpdate, db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
+
+    old_status = order.status  # Lưu trạng thái cũ để kiểm tra duplicate
+    order.status = data.status
+    order.updated_at = datetime.utcnow()
+
+    # If order is paid/cancelled, free the table
+    if data.status in [OrderStatus.paid, OrderStatus.cancelled]:
+        if order.table_id:
+            table = db.query(Table).filter(Table.id == order.table_id).first()
+            if table:
+                # Check if there are other active orders on this table
+                other_active = db.query(Order).filter(
+                    Order.table_id == order.table_id,
+                    Order.id != order_id,
+                    Order.status.notin_([OrderStatus.paid, OrderStatus.cancelled])
+                ).first()
+                if not other_active:
+                    table.status = TableStatus.available
+
+    db.commit()
+    db.refresh(order)
+
+    # Tự động xuất kho khi admin xác nhận đơn (chỉ dành cho đơn tại chỗ, đơn online đã xuất kho khi tạo)
+    if data.status == OrderStatus.confirmed and old_status != OrderStatus.confirmed:
+        is_online = not order.table_id or (order.note and '[Online/Giao hàng]' in order.note)
+        if not is_online:
+            try:
+                from routers.inventory import deduct_inventory_for_order
+                deduct_inventory_for_order(order.id, order.items, db)
+                db.commit()
+            except Exception as e:
+                import logging
+                logging.warning(f"[Inventory] Không thể xuất kho cho đơn #{order.id}: {e}")
+
+    # Cộng điểm loyalty khi admin xác nhận thanh toán
+    # Chỉ cộng khi trạng thái Vừa chuyển sang paid (tránh cộng lại nếu bấm nhiều lần)
+    if data.status == OrderStatus.paid and old_status != OrderStatus.paid:
+        _award_points(order, db)
+
+    return order
+
+
+@router.post("/payment", response_model=PaymentOut)
+def create_payment(data: PaymentCreate, db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.id == data.order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
+    if order.payment:
+        raise HTTPException(status_code=400, detail="Đơn hàng đã thanh toán")
+
+    payment = Payment(order_id=data.order_id, method=data.method, amount=order.total)
+    order.status = OrderStatus.paid
+    order.updated_at = datetime.utcnow()
+
+    # Free the table
+    if order.table_id:
+        table = db.query(Table).filter(Table.id == order.table_id).first()
+        if table:
+            other_active = db.query(Order).filter(
+                Order.table_id == order.table_id,
+                Order.id != data.order_id,
+                Order.status.notin_([OrderStatus.paid, OrderStatus.cancelled])
+            ).first()
+            if not other_active:
+                table.status = TableStatus.available
+
+    db.add(payment)
+    db.commit()
+    db.refresh(payment)
+
+    # Tích điểm loyalty cho khách hàng có tài khoản
+    _award_points(order, db)
+
+    return payment

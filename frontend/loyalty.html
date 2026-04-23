@@ -1,0 +1,418 @@
+﻿<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thẻ Thành Viên – Golden Lotus Rewards</title>
+  <meta name="description" content="Chương trình tích điểm khách hàng thân thiết Golden Lotus. Tích điểm mỗi lần ăn, đổi ưu đãi hấp dẫn.">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* Membership card */
+    .loyalty-card {
+      position: relative; overflow: hidden;
+      border-radius: 20px; padding: 32px;
+      background: linear-gradient(135deg, #1a1000 0%, #2d1a00 50%, #1a1000 100%);
+      border: 1px solid rgba(240,168,48,0.3);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5), 0 0 40px rgba(240,168,48,0.08);
+      max-width: 480px; margin: 0 auto;
+    }
+    .loyalty-card::before {
+      content: '';
+      position: absolute; top: -60px; right: -60px;
+      width: 200px; height: 200px;
+      background: radial-gradient(circle, rgba(240,168,48,0.15), transparent 70%);
+      border-radius: 50%;
+    }
+    .loyalty-card::after {
+      content: '';
+      position: absolute; bottom: -40px; left: -40px;
+      width: 160px; height: 160px;
+      background: radial-gradient(circle, rgba(116,192,252,0.08), transparent 70%);
+      border-radius: 50%;
+    }
+    .card-tier-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 16px; border-radius: 50px;
+      font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+      margin-bottom: 20px;
+    }
+    .tier-bronze .card-tier-badge { background: rgba(205,127,50,0.2); color: #e8a060; border: 1px solid rgba(205,127,50,0.4); }
+    .tier-silver .card-tier-badge { background: rgba(192,192,192,0.2); color: #d0d0d0; border: 1px solid rgba(192,192,192,0.4); }
+    .tier-gold .card-tier-badge { background: rgba(240,168,48,0.2); color: #f0c060; border: 1px solid rgba(240,168,48,0.4); }
+    .tier-vip .card-tier-badge { background: rgba(116,192,252,0.2); color: #74c0fc; border: 1px solid rgba(116,192,252,0.4); }
+    .card-points { font-size: 3rem; font-weight: 900; font-family: 'Playfair Display', serif; color: var(--gold); line-height: 1; }
+    .card-points-label { font-size: .85rem; color: rgba(255,255,255,0.5); margin-top: 4px; }
+    .card-name { font-size: 1.1rem; font-weight: 700; margin-top: 20px; }
+    .card-phone { font-size: .85rem; color: rgba(255,255,255,0.4); letter-spacing: 2px; margin-top: 4px; }
+    .card-logo { position: absolute; top: 24px; right: 28px; font-size: 2rem; opacity: 0.6; }
+
+    /* Progress bar to next tier */
+    .progress-section { margin-top: 24px; }
+    .progress-label { display: flex; justify-content: space-between; font-size: .8rem; color: rgba(255,255,255,0.5); margin-bottom: 8px; }
+    .progress-track { height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--gold-dark), var(--gold)); transition: width 1s ease; }
+
+    /* Tabs */
+    .tab-bar { display: flex; gap: 4px; background: rgba(255,255,255,0.04); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 4px; margin: 32px 0 24px; }
+    .tab-btn { flex: 1; padding: 10px 16px; border: none; background: transparent; color: var(--text-secondary); border-radius: var(--radius-md); cursor: pointer; font-family: 'Inter', sans-serif; font-size: .875rem; font-weight: 500; transition: var(--transition-fast); }
+    .tab-btn.active { background: rgba(240,168,48,0.15); color: var(--gold); font-weight: 700; }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Reward cards */
+    .reward-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+    .reward-card {
+      background: var(--bg-card); border: 1px solid var(--border-glass);
+      border-radius: var(--radius-lg); padding: 20px; text-align: center;
+      transition: var(--transition); cursor: pointer;
+    }
+    .reward-card:hover { border-color: var(--border-hover); transform: translateY(-3px); box-shadow: var(--shadow-glow); }
+    .reward-card.locked { opacity: 0.45; cursor: not-allowed; }
+    .reward-card.locked:hover { transform: none; box-shadow: none; }
+    .reward-emoji { font-size: 3rem; margin-bottom: 12px; }
+    .reward-name { font-weight: 700; margin-bottom: 6px; }
+    .reward-desc { font-size: .8rem; color: var(--text-muted); margin-bottom: 12px; }
+    .reward-points { font-size: 1.2rem; font-weight: 800; color: var(--gold); }
+    .reward-tier { font-size: .7rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* Transaction list */
+    .tx-item { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--radius-md); background: rgba(255,255,255,0.03); margin-bottom: 8px; }
+    .tx-icon { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0; }
+    .tx-earn .tx-icon { background: rgba(81,207,102,0.15); }
+    .tx-redeem .tx-icon { background: rgba(255,107,107,0.12); }
+    .tx-bonus .tx-icon { background: rgba(240,168,48,0.12); }
+    .tx-points { font-weight: 800; font-size: 1rem; }
+    .tx-earn .tx-points { color: var(--accent-green); }
+    .tx-redeem .tx-points { color: var(--accent-red); }
+    .tx-bonus .tx-points { color: var(--gold); }
+
+    /* Birthday banner */
+    .birthday-banner {
+      background: linear-gradient(135deg, rgba(240,168,48,0.15), rgba(116,192,252,0.1));
+      border: 1px solid rgba(240,168,48,0.3);
+      border-radius: var(--radius-lg); padding: 20px 24px;
+      display: flex; align-items: center; gap: 16px;
+      margin-bottom: 24px; animation: pulse-border 2s infinite;
+    }
+    @keyframes pulse-border { 0%,100%{border-color:rgba(240,168,48,0.3)} 50%{border-color:rgba(240,168,48,0.7)} }
+
+    /* Login gate */
+    .login-gate { text-align: center; padding: 60px 20px; }
+    .login-gate .gate-icon { font-size: 4rem; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="index.html" class="navbar-brand">
+      <span class="logo-icon">🌸</span>
+      <span class="logo-text">Golden Lotus</span>
+    </a>
+    <ul class="navbar-nav">
+      <li><a href="index.html">🍽️ Thực Đơn</a></li>
+      <li><a href="reservation.html">📅 Đặt Bàn</a></li>
+      <li><a href="loyalty.html" class="active">⭐ Loyalty</a></li>
+      <li><a href="tracking.html">📦 Đơn Hàng</a></li>
+      <li id="customer-auth-btn"></li>
+    </ul>
+  </nav>
+
+  <div class="page-wrapper">
+    <div class="container" style="padding-top: 32px">
+
+      <!-- Login gate (hiển thị nếu chưa đăng nhập) -->
+      <div id="login-gate" style="display:none">
+        <div class="login-gate">
+          <div class="gate-icon">⭐</div>
+          <h2>Chương Trình Loyalty</h2>
+          <p style="color:var(--text-muted);margin:12px 0 28px">Đăng ký hoặc đăng nhập để tích điểm, đổi ưu đãi hấp dẫn mỗi lần ghé thăm Golden Lotus.</p>
+          <div style="display:flex;gap:12px;justify-content:center">
+            <a href="login.html" class="btn btn-gold btn-lg">🔑 Đăng nhập</a>
+            <a href="login.html?mode=register" class="btn btn-outline btn-lg">📝 Đăng ký</a>
+          </div>
+          <div class="glass" style="margin-top:40px;padding:28px;max-width:600px;margin-left:auto;margin-right:auto">
+            <h3 class="mb-3 text-gradient">🎯 Quyền lợi thành viên</h3>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;text-align:left">
+              <div>🥉 <strong>Bronze</strong> — Tích điểm cơ bản</div>
+              <div>🥈 <strong>Silver</strong> — Ưu đãi riêng</div>
+              <div>🥇 <strong>Gold</strong> — Đặc quyền premium</div>
+              <div>💎 <strong>VIP</strong> — Trải nghiệm cao cấp</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main content (hiển thị khi đã đăng nhập) -->
+      <div id="loyalty-content" style="display:none">
+
+        <!-- Birthday banner -->
+        <div class="birthday-banner" id="birthday-banner" style="display:none">
+          <div style="font-size:2.5rem">🎂</div>
+          <div>
+            <h3 style="color:var(--gold)">Chúc mừng sinh nhật!</h3>
+            <p id="birthday-msg" style="margin:4px 0 0;color:var(--text-secondary)"></p>
+          </div>
+        </div>
+
+        <!-- Loyalty Card -->
+        <div id="loyalty-card-wrapper" class="mb-3"></div>
+
+        <!-- Tabs -->
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchTab('card', this)">🏆 Thẻ thành viên</button>
+          <button class="tab-btn" onclick="switchTab('rewards', this)">🎁 Đổi ưu đãi</button>
+          <button class="tab-btn" onclick="switchTab('history', this)">📋 Lịch sử</button>
+        </div>
+
+        <!-- Tab: Card -->
+        <div id="tab-card" class="tab-pane active">
+          <div style="max-width:480px;margin:0 auto">
+            <h3 class="mb-3">⚙️ Cài đặt sinh nhật</h3>
+            <div style="display:flex;gap:12px;align-items:flex-end">
+              <div class="form-group" style="flex:1;margin:0">
+                <label class="form-label">Ngày sinh nhật của bạn (MM-DD)</label>
+                <input type="text" class="form-control" id="birthday-input" placeholder="VD: 03-15 (tháng-ngày)">
+              </div>
+              <button class="btn btn-gold" onclick="saveBirthday()">💾 Lưu</button>
+            </div>
+            <small style="color:var(--text-muted);font-size:.75rem;display:block;margin-top:6px">Bạn sẽ nhận điểm thưởng vào đúng ngày sinh nhật 🎂</small>
+
+            <div class="glass" style="padding:24px;margin-top:24px">
+              <h4 class="mb-3">📊 Thống kê điểm</h4>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;text-align:center" id="points-stats"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab: Rewards -->
+        <div id="tab-rewards" class="tab-pane">
+          <div id="rewards-warning" style="display:none;margin-bottom:16px" class="glass" style="padding:16px;border-color:rgba(240,168,48,0.2)"></div>
+          <div class="reward-grid" id="reward-grid"></div>
+        </div>
+
+        <!-- Tab: History -->
+        <div id="tab-history" class="tab-pane">
+          <div id="tx-list"></div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Chatbot -->
+  <button id="chatbot-toggle" title="Chat với AI Aria">🤖</button>
+  <div id="chatbot-window">
+    <div class="chatbot-header">
+      <div class="chatbot-avatar">🤖</div>
+      <div class="chatbot-info"><h4>Aria – AI Trợ Lý</h4><p>● Đang hoạt động</p></div>
+      <button class="chatbot-close" id="chatbot-close">✕</button>
+    </div>
+    <div class="chatbot-messages" id="chat-messages"></div>
+    <div class="chatbot-input-area">
+      <input type="text" id="chat-input" placeholder="Nhập tin nhắn...">
+      <button class="chatbot-send" id="chat-send">➤</button>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/chatbot.js"></script>
+  <script>
+    const TIER_INFO = {
+      bronze: { label: '🥉 Bronze', color: '#cd7f32', next: 'silver' },
+      silver: { label: '🥈 Silver', color: '#c0c0c0', next: 'gold' },
+      gold:   { label: '🥇 Gold',   color: '#f0a830', next: 'vip' },
+      vip:    { label: '💎 VIP',    color: '#74c0fc', next: null },
+    };
+
+    let loyaltyData = null;
+    let loyaltyConfig = null;
+
+    function switchTab(name, el) {
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      el.classList.add('active');
+      if (name === 'rewards') loadRewards();
+      else if (name === 'history') loadHistory();
+    }
+
+    async function init() {
+      const customer = getCustomerInfo();
+      if (!customer) {
+        document.getElementById('login-gate').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('loyalty-content').style.display = 'block';
+
+      try {
+        [loyaltyData, loyaltyConfig] = await Promise.all([
+          api.get(`/loyalty/me?token=${customer.token}`),
+          api.get('/loyalty/config'),
+        ]);
+        renderCard(loyaltyData);
+        renderStatsTab(loyaltyData);
+        if (loyaltyData.is_birthday_today) {
+          const banner = document.getElementById('birthday-banner');
+          banner.style.display = 'flex';
+          document.getElementById('birthday-msg').textContent =
+            `Sinh nhật vui vẻ, ${loyaltyData.customer_name}! Bạn đã nhận ${loyaltyConfig.birthday_bonus_points} điểm thưởng đặc biệt 🎁`;
+        }
+        if (loyaltyData.birthday) {
+          document.getElementById('birthday-input').value = loyaltyData.birthday;
+        }
+      } catch (e) {
+        console.error(e);
+        showToast('Lỗi tải dữ liệu loyalty', 'error');
+      }
+    }
+
+    function renderCard(d) {
+      const tier = d.tier || 'bronze';
+      const ti = TIER_INFO[tier];
+
+      // Tính progress lên hạng tiếp
+      let progressPct = 100;
+      let progressLabel = '🏆 Hạng cao nhất';
+      if (ti.next && loyaltyConfig) {
+        const thresholds = {
+          bronze: { start: 0, end: loyaltyConfig.silver_threshold },
+          silver: { start: loyaltyConfig.silver_threshold, end: loyaltyConfig.gold_threshold },
+          gold:   { start: loyaltyConfig.gold_threshold,   end: loyaltyConfig.vip_threshold },
+        };
+        const t = thresholds[tier];
+        if (t) {
+          const range = t.end - t.start;
+          const progress = d.lifetime_points - t.start;
+          progressPct = Math.min(Math.round((progress / range) * 100), 100);
+          progressLabel = `Còn ${d.points_to_next_tier.toLocaleString('vi-VN')} điểm lên ${TIER_INFO[ti.next].label}`;
+        }
+      }
+
+      document.getElementById('loyalty-card-wrapper').innerHTML = `
+        <div class="loyalty-card tier-${tier}">
+          <div class="card-logo">🌸</div>
+          <div class="card-tier-badge">${ti.label}</div>
+          <div class="card-points">${d.points_balance.toLocaleString('vi-VN')}</div>
+          <div class="card-points-label">⭐ điểm hiện có</div>
+          <div class="card-name">${d.customer_name}</div>
+          <div class="card-phone">${d.phone}</div>
+          <div class="progress-section">
+            <div class="progress-label">
+              <span>${progressLabel}</span>
+              <span>${progressPct}%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${progressPct}%"></div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderStatsTab(d) {
+      document.getElementById('points-stats').innerHTML = `
+        <div class="glass" style="padding:16px">
+          <div style="font-size:1.6rem;font-weight:800;color:var(--gold)">${d.points_balance.toLocaleString('vi-VN')}</div>
+          <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">⭐ Điểm hiện có</div>
+        </div>
+        <div class="glass" style="padding:16px">
+          <div style="font-size:1.6rem;font-weight:800;color:var(--accent-green)">${d.lifetime_points.toLocaleString('vi-VN')}</div>
+          <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">📈 Tổng điểm tích</div>
+        </div>
+        <div class="glass" style="padding:16px">
+          <div style="font-size:1.6rem;font-weight:800;color:var(--accent-red)">${d.points_redeemed.toLocaleString('vi-VN')}</div>
+          <div style="font-size:.75rem;color:var(--text-muted);margin-top:4px">🎁 Đã đổi</div>
+        </div>`;
+    }
+
+    async function loadRewards() {
+      const customer = getCustomerInfo();
+      try {
+        const rewards = await api.get('/loyalty/rewards');
+        const myTier = loyaltyData?.tier || 'bronze';
+        const myPoints = loyaltyData?.points_balance || 0;
+        const TIER_ORDER = ['bronze', 'silver', 'gold', 'vip'];
+        const myTierIdx = TIER_ORDER.indexOf(myTier);
+
+        document.getElementById('reward-grid').innerHTML = rewards.length
+          ? rewards.map(r => {
+              const reqTierIdx = TIER_ORDER.indexOf(r.min_tier);
+              const tierOk = myTierIdx >= reqTierIdx;
+              const pointsOk = myPoints >= r.points_required;
+              const canRedeem = tierOk && pointsOk;
+              const tierLabel = {bronze:'Bronze',silver:'Silver',gold:'Gold',vip:'VIP'}[r.min_tier];
+              return `
+                <div class="reward-card${canRedeem ? '' : ' locked'}" onclick="${canRedeem ? `redeemReward(${r.id},'${r.name}',${r.points_required})` : 'showToast(\"Không đủ điều kiện đổi phần thưởng này\",\"error\")'}">
+                  <div class="reward-emoji">${r.image_url || '🎁'}</div>
+                  <div class="reward-name">${r.name}</div>
+                  <div class="reward-desc">${r.description || ''}</div>
+                  <div class="reward-points">⭐ ${r.points_required.toLocaleString('vi-VN')} điểm</div>
+                  <div class="reward-tier">Hạng ${tierLabel}+ • ${r.stock === -1 ? '∞' : r.stock + ' còn lại'}</div>
+                  ${canRedeem
+                    ? '<div style="color:var(--accent-green);font-size:.8rem;margin-top:8px;font-weight:600">✅ Có thể đổi</div>'
+                    : `<div style="color:var(--accent-red);font-size:.75rem;margin-top:8px">${!tierOk ? '🔒 Cần hạng ' + tierLabel : '❌ Chưa đủ điểm'}</div>`}
+                </div>`;
+            }).join('')
+          : '<p style="color:var(--text-muted);text-align:center;padding:40px;grid-column:1/-1">Chưa có phần thưởng nào. Quay lại sau nhé!</p>';
+      } catch (e) { console.error(e); }
+    }
+
+    async function redeemReward(rewardId, rewardName, points) {
+      if (!confirm(`Đổi ${points.toLocaleString('vi-VN')} điểm lấy "${rewardName}"?`)) return;
+      const customer = getCustomerInfo();
+      try {
+        const res = await api.post(`/loyalty/redeem/${rewardId}?token=${customer.token}`);
+        showToast(res.message, 'success', 5000);
+        // Cập nhật lại dữ liệu
+        loyaltyData = await api.get(`/loyalty/me?token=${customer.token}`);
+        renderCard(loyaltyData);
+        renderStatsTab(loyaltyData);
+        loadRewards();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    async function loadHistory() {
+      const customer = getCustomerInfo();
+      try {
+        const txs = await api.get(`/loyalty/me/transactions?token=${customer.token}&limit=50`);
+        const typeMap = {
+          earn:   { icon: '⭐', label: 'Tích điểm', class: 'tx-earn' },
+          redeem: { icon: '🎁', label: 'Đổi điểm',  class: 'tx-redeem' },
+          bonus:  { icon: '🎂', label: 'Thưởng',    class: 'tx-bonus' },
+          expire: { icon: '⏰', label: 'Hết hạn',   class: 'tx-redeem' },
+        };
+        document.getElementById('tx-list').innerHTML = txs.length
+          ? txs.map(t => {
+              const info = typeMap[t.type] || {icon:'❓', label:t.type, class:'tx-earn'};
+              return `
+                <div class="tx-item ${info.class}">
+                  <div class="tx-icon">${info.icon}</div>
+                  <div style="flex:1">
+                    <div style="font-weight:600;font-size:.875rem">${info.label}</div>
+                    <div style="font-size:.75rem;color:var(--text-muted)">${t.description || ''}</div>
+                    <div style="font-size:.7rem;color:var(--text-muted);margin-top:2px">${new Date(t.created_at).toLocaleString('vi-VN')}</div>
+                  </div>
+                  <div class="tx-points">${t.points > 0 ? '+' : ''}${t.points}</div>
+                </div>`;
+            }).join('')
+          : '<div class="empty-state"><div class="empty-icon">📋</div><p>Chưa có giao dịch điểm nào</p></div>';
+      } catch (e) { console.error(e); }
+    }
+
+    async function saveBirthday() {
+      const val = document.getElementById('birthday-input').value.trim();
+      if (val && !/^\d{2}-\d{2}$/.test(val)) {
+        showToast('Định dạng: MM-DD (VD: 03-15)', 'error'); return;
+      }
+      const customer = getCustomerInfo();
+      try {
+        await api.patch(`/loyalty/me/birthday?token=${customer.token}`, { birthday: val || null });
+        showToast('✅ Đã lưu ngày sinh nhật!', 'success');
+        loyaltyData = await api.get(`/loyalty/me?token=${customer.token}`);
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    init();
+  </script>
+</body>
+</html>

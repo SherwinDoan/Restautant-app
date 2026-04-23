@@ -1,0 +1,13 @@
+# Kế hoạch: Hệ thống xác thực 3 vai trò tách biệt
+
+## Thay đổi Backend
+1. **models.py** — Thêm `username`, `password_hash` vào Employee  
+2. **auth.py** — Thêm `/auth/staff/login`, `/auth/staff/me`  
+3. **employees.py** — Thêm admin endpoint set credentials cho staff
+
+## Thay đổi Frontend
+4. **staff-login.html** — Trang đăng nhập riêng cho nhân viên  
+5. **staff.html** — Yêu cầu staff token (redirect về staff-login nếu chưa đăng nhập)
+6. **auth.js** — Thêm `requireStaffAuth()`, `staffLogout()`
+7. **admin/employees.html** — UI để admin đặt username/mật khẩu cho nhân viên
+8. **Tất cả trang khách** — Xoá link Admin và Nhân Viên khỏi navbar khách

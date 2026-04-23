@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản Lý Nhân Viên – Admin | Golden Lotus</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-layout{display:flex;min-height:100vh;padding-top:80px}
+    .admin-sidebar{width:240px;flex-shrink:0;background:rgba(10,10,18,0.95);border-right:1px solid var(--border-glass);padding:24px 0;position:fixed;top:80px;bottom:0;left:0;overflow-y:auto;z-index:100}
+    .sidebar-section{padding:8px 16px 4px;font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+    .sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 20px;color:var(--text-secondary);text-decoration:none;font-size:.875rem;font-weight:500;transition:var(--transition-fast);border-left:2px solid transparent;margin:2px 0}
+    .sidebar-item:hover,.sidebar-item.active{color:var(--gold);background:rgba(240,168,48,0.08);border-left-color:var(--gold)}
+    .admin-main{margin-left:240px;flex:1;padding:32px}
+
+    /* Tabs */
+    .tab-bar{display:flex;gap:4px;background:rgba(255,255,255,0.04);border:1px solid var(--border-glass);border-radius:var(--radius-lg);padding:4px;margin-bottom:28px}
+    .tab-btn{flex:1;padding:10px 16px;border:none;background:transparent;color:var(--text-secondary);border-radius:var(--radius-md);cursor:pointer;font-family:'Inter',sans-serif;font-size:.875rem;font-weight:500;transition:var(--transition-fast)}
+    .tab-btn.active{background:rgba(240,168,48,0.15);color:var(--gold);font-weight:700}
+    .tab-pane{display:none}.tab-pane.active{display:block}
+
+    /* Stat cards */
+    .stat-card{padding:20px;border-radius:var(--radius-lg);background:var(--bg-card);border:1px solid var(--border-glass)}
+    .stat-icon{font-size:1.8rem;margin-bottom:8px}
+    .stat-value{font-size:1.6rem;font-weight:800;font-family:'Playfair Display',serif}
+    .stat-label{font-size:.75rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+
+    /* Employee cards */
+    .emp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+    .emp-card{background:var(--bg-card);border:1px solid var(--border-glass);border-radius:var(--radius-lg);padding:20px;transition:var(--transition);position:relative}
+    .emp-card:hover{border-color:var(--border-hover);transform:translateY(-2px)}
+    .emp-card.inactive{opacity:0.5}
+    .emp-avatar{font-size:2.8rem;text-align:center;margin-bottom:10px}
+    .emp-name{font-size:1rem;font-weight:700;text-align:center;margin-bottom:4px}
+    .emp-role{text-align:center;margin-bottom:12px}
+    .role-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700;text-transform:uppercase;background:rgba(240,168,48,0.12);color:var(--gold);border:1px solid rgba(240,168,48,0.25)}
+    .emp-info{font-size:.8rem;color:var(--text-muted);display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+    .inactive-badge{position:absolute;top:10px;right:10px;background:rgba(255,107,107,0.15);color:var(--accent-red);padding:2px 8px;border-radius:50px;font-size:.65rem;font-weight:700}
+
+    /* Weekly schedule grid */
+    .schedule-nav{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+    .week-label{font-size:1rem;font-weight:700;min-width:220px;text-align:center}
+    .schedule-grid-wrap{overflow-x:auto;border-radius:var(--radius-lg);border:1px solid var(--border-glass)}
+    .schedule-grid{width:100%;border-collapse:collapse;min-width:800px}
+    .schedule-grid th{padding:10px 8px;text-align:center;font-size:.75rem;font-weight:700;background:rgba(255,255,255,0.04);border-bottom:1px solid var(--border-glass);white-space:nowrap}
+    .schedule-grid th.emp-col{text-align:left;padding-left:14px;width:160px}
+    .schedule-grid td{padding:6px;border-bottom:1px solid rgba(255,255,255,0.04);vertical-align:top;min-width:100px;height:60px}
+    .schedule-grid td.emp-cell{padding:10px 14px;font-weight:600;font-size:.85rem;background:rgba(255,255,255,0.02)}
+    .schedule-grid tr:hover td{background:rgba(255,255,255,0.02)}
+    .shift-chip{display:flex;align-items:center;justify-content:space-between;padding:4px 8px;border-radius:6px;font-size:.72rem;font-weight:600;margin-bottom:3px;cursor:default}
+    .shift-chip .remove-btn{cursor:pointer;opacity:0;font-size:.7rem;padding:0 2px;border-radius:3px;background:rgba(0,0,0,0.3);line-height:1.4;transition:.15s}
+    .shift-chip:hover .remove-btn{opacity:1}
+    .add-shift-btn{width:100%;padding:4px;border:1px dashed rgba(255,255,255,0.15);border-radius:6px;background:transparent;color:var(--text-muted);cursor:pointer;font-size:.7rem;transition:.15s}
+    .add-shift-btn:hover{border-color:var(--gold);color:var(--gold);background:rgba(240,168,48,0.05)}
+    .today-col{background:rgba(240,168,48,0.04) !important}
+
+    /* Request list */
+    .req-item{display:flex;align-items:flex-start;gap:14px;padding:16px;border-radius:var(--radius-md);background:rgba(255,255,255,0.03);margin-bottom:10px;border:1px solid var(--border-glass)}
+    .req-item:hover{border-color:var(--border-hover)}
+    .req-type-badge{padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700;text-transform:uppercase;white-space:nowrap}
+    .req-leave{background:rgba(255,107,107,0.12);color:var(--accent-red);border:1px solid rgba(255,107,107,.25)}
+    .req-swap{background:rgba(116,192,252,0.12);color:#74c0fc;border:1px solid rgba(116,192,252,.25)}
+    .status-pending{background:rgba(240,168,48,0.12);color:var(--gold);border:1px solid rgba(240,168,48,.25);padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700}
+    .status-approved{background:rgba(81,207,102,0.12);color:var(--accent-green);border:1px solid rgba(81,207,102,.25);padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700}
+    .status-rejected{background:rgba(255,107,107,0.12);color:var(--accent-red);border:1px solid rgba(255,107,107,.25);padding:3px 10px;border-radius:50px;font-size:.72rem;font-weight:700}
+
+    /* Modal */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.8);backdrop-filter:blur(12px);z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px}
+    .modal{background:rgba(14,14,22,0.99);border:1px solid var(--border-glass);border-radius:var(--radius-xl);padding:32px;max-width:520px;width:100%;box-shadow:0 30px 60px rgba(0,0,0,0.5);max-height:90vh;overflow-y:auto}
+    .form-2col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+    /* Shift selector popup */
+    .shift-popup{position:absolute;z-index:500;background:rgba(14,14,22,0.99);border:1px solid var(--border-glass);border-radius:var(--radius-md);padding:8px;min-width:180px;box-shadow:0 8px 24px rgba(0,0,0,0.5)}
+    .shift-option{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;cursor:pointer;font-size:.82rem;transition:.12s}
+    .shift-option:hover{background:rgba(255,255,255,0.07)}
+    .shift-color-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="../index.html" class="navbar-brand"><span class="logo-icon">🌸</span><span class="logo-text">Golden Lotus</span></a>
+    <ul class="navbar-nav">
+      <li><span id="admin-name-display" style="color:var(--gold);font-weight:600;padding:8px 16px">Admin</span></li>
+      <li><button class="btn btn-outline btn-sm" onclick="adminLogout()">Đăng xuất</button></li>
+    </ul>
+  </nav>
+
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+    </aside>
+
+    <main class="admin-main">
+      <div style="margin-bottom:28px;display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <h1>👥 Quản Lý Nhân Viên</h1>
+          <p style="color:var(--text-muted)">Hồ sơ, lịch ca và duyệt yêu cầu</p>
+        </div>
+      </div>
+
+      <!-- Stats row -->
+      <div class="grid-4 mb-3" id="stats-row">
+        <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-value text-gradient" id="s-total">-</div><div class="stat-label">Tổng nhân viên</div></div>
+        <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-value text-gradient" id="s-active">-</div><div class="stat-label">Đang làm việc</div></div>
+        <div class="stat-card"><div class="stat-icon">🕐</div><div class="stat-value text-gradient" id="s-duty">-</div><div class="stat-label">Ca hôm nay</div></div>
+        <div class="stat-card"><div class="stat-icon">📋</div><div class="stat-value text-gradient" id="s-pending">-</div><div class="stat-label">Yêu cầu chờ</div></div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="switchTab('staff', this)">👤 Nhân viên</button>
+        <button class="tab-btn" onclick="switchTab('schedule', this)">📅 Lịch ca tuần</button>
+        <button class="tab-btn" onclick="switchTab('shifts', this)">🕐 Ca làm việc</button>
+        <button class="tab-btn" onclick="switchTab('requests', this)">📋 Duyệt yêu cầu</button>
+      </div>
+
+      <!-- ─── Tab: Staff ──────────────────────────────────────── -->
+      <div id="tab-staff" class="tab-pane active">
+        <div class="flex-between mb-3">
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="text" class="form-control" style="width:220px" placeholder="🔍 Tìm nhân viên..." id="emp-search" oninput="filterEmployees()">
+            <select class="form-control" style="width:160px" id="role-filter" onchange="filterEmployees()">
+              <option value="">Tất cả vai trò</option>
+              <option value="manager">👔 Quản lý</option>
+              <option value="waiter">🍽️ Phục vụ</option>
+              <option value="chef">👨‍🍳 Bếp trưởng</option>
+              <option value="cashier">💰 Thu ngân</option>
+              <option value="bartender">🍸 Bartender</option>
+              <option value="cleaner">🧹 Vệ sinh</option>
+              <option value="warehouse_manager">📦 Quản lý kho</option>
+            </select>
+            <label style="font-size:.82rem;color:var(--text-muted);display:flex;align-items:center;gap:6px;cursor:pointer">
+              <input type="checkbox" id="show-inactive" onchange="filterEmployees()"> Hiện nhân viên đã nghỉ
+            </label>
+          </div>
+          <button class="btn btn-gold" onclick="openEmpModal()">+ Thêm nhân viên</button>
+        </div>
+        <div class="emp-grid" id="emp-grid"></div>
+      </div>
+
+      <!-- ─── Tab: Schedule ──────────────────────────────────── -->
+      <div id="tab-schedule" class="tab-pane">
+        <div class="schedule-nav">
+          <button class="btn btn-outline btn-sm" onclick="changeWeek(-1)">◀ Tuần trước</button>
+          <div class="week-label" id="week-label">–</div>
+          <button class="btn btn-outline btn-sm" onclick="changeWeek(1)">Tuần sau ▶</button>
+          <button class="btn btn-outline btn-sm" onclick="goToThisWeek()" style="margin-left:8px">Hôm nay</button>
+        </div>
+        <div class="schedule-grid-wrap">
+          <table class="schedule-grid" id="schedule-table">
+            <thead id="schedule-head"></thead>
+            <tbody id="schedule-body"></tbody>
+          </table>
+        </div>
+        <div style="display:flex;gap:16px;margin-top:12px;flex-wrap:wrap" id="shift-legend"></div>
+      </div>
+
+      <!-- ─── Tab: Shifts ────────────────────────────────────── -->
+      <div id="tab-shifts" class="tab-pane">
+        <div class="flex-between mb-3">
+          <h3>🕐 Danh sách ca làm việc</h3>
+          <button class="btn btn-gold" onclick="openShiftModal()">+ Thêm ca mới</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px" id="shift-list"></div>
+      </div>
+
+      <!-- ─── Tab: Requests ──────────────────────────────────── -->
+      <div id="tab-requests" class="tab-pane">
+        <div class="flex-between mb-3">
+          <h3>📋 Yêu cầu đổi ca / Nghỉ phép</h3>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline btn-sm" onclick="filterReq('pending')" id="req-f-pending">⏳ Chờ duyệt</button>
+            <button class="btn btn-outline btn-sm" onclick="filterReq('all')" id="req-f-all">Tất cả</button>
+            <button class="btn btn-gold btn-sm" onclick="openReqModal()">+ Tạo yêu cầu</button>
+          </div>
+        </div>
+        <div id="req-list"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ─── Employee Modal ──────────────────────────────────────── -->
+  <div id="emp-modal" style="display:none" class="modal-overlay" onclick="closeOnOverlay(event,'emp-modal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h3 class="mb-3" id="emp-modal-title">👤 Thêm nhân viên</h3>
+      <div class="form-2col">
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Họ và tên *</label>
+          <input class="form-control" id="emp-name" placeholder="Nguyễn Văn A">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Số điện thoại</label>
+          <input class="form-control" id="emp-phone" placeholder="0901234567">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input class="form-control" id="emp-email" placeholder="email@example.com">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Vai trò *</label>
+          <select class="form-control" id="emp-role">
+            <option value="manager">👔 Quản lý</option>
+            <option value="waiter" selected>🍽️ Phục vụ</option>
+            <option value="chef">👨‍🍳 Bếp trưởng</option>
+            <option value="cashier">💰 Thu ngân</option>
+            <option value="bartender">🍸 Bartender</option>
+            <option value="cleaner">🧹 Vệ sinh</option>
+            <option value="warehouse_manager">📦 Quản lý kho</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ngày vào làm</label>
+          <input class="form-control" id="emp-hire" type="date">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Lương / tháng (VNĐ)</label>
+          <input class="form-control" id="emp-salary" type="number" placeholder="5000000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Emoji đại diện</label>
+          <input class="form-control" id="emp-emoji" placeholder="👤" maxlength="4">
+        </div>
+        <div class="form-group" id="emp-active-row" style="display:none">
+          <label class="form-label">Trạng thái</label>
+          <select class="form-control" id="emp-active">
+            <option value="true">✅ Đang làm việc</option>
+            <option value="false">🔴 Đã nghỉ việc</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1">
+          <label class="form-label">Ghi chú</label>
+          <textarea class="form-control" id="emp-notes" rows="2" placeholder="Thông tin thêm..."></textarea>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <button class="btn btn-gold" style="flex:1" onclick="saveEmployee()">💾 Lưu</button>
+        <button class="btn btn-outline" onclick="document.getElementById('emp-modal').style.display='none'">Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Credentials Modal ──────────────────────────────────────── -->
+  <div id="cred-modal" style="display:none" class="modal-overlay" onclick="closeOnOverlay(event,'cred-modal')">
+    <div class="modal" onclick="event.stopPropagation()" style="max-width:400px">
+      <h3 class="mb-3" id="cred-modal-title">🔑 Cấp tài khoản đăng nhập</h3>
+      <div class="form-group">
+        <label class="form-label">Tên đăng nhập (username)</label>
+        <input class="form-control" id="cred-username" placeholder="Nhập username...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Mật khẩu mới</label>
+        <input class="form-control" type="password" id="cred-password" placeholder="Để trống nếu không muốn đổi">
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:16px">
+        <div style="display:flex;gap:10px">
+          <button class="btn btn-gold" style="flex:1" onclick="saveCredentials()">💾 Lưu Tài Khoản</button>
+          <button class="btn btn-outline" onclick="document.getElementById('cred-modal').style.display='none'">Hủy</button>
+        </div>
+        <button class="btn btn-outline btn-sm" id="btn-del-cred" style="color:var(--accent-red);border-color:rgba(255,107,107,.3);display:none" onclick="removeCredentials()">🗑️ Xóa quyền đăng nhập</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Shift Template Modal ─────────────────────────────────── -->
+  <div id="shift-modal" style="display:none" class="modal-overlay" onclick="closeOnOverlay(event,'shift-modal')">
+    <div class="modal" onclick="event.stopPropagation()" style="max-width:380px">
+      <h3 class="mb-3" id="shift-modal-title">🕐 Thêm ca làm</h3>
+      <div class="form-group">
+        <label class="form-label">Tên ca *</label>
+        <input class="form-control" id="sh-name" placeholder="VD: Ca sáng">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Giờ bắt đầu</label>
+          <input class="form-control" id="sh-start" type="time" value="06:00">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Giờ kết thúc</label>
+          <input class="form-control" id="sh-end" type="time" value="14:00">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Màu hiển thị</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap" id="color-picker">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <span onclick="pickColor('#f0a830')" class="color-dot" style="background:#f0a830"></span>
+            <span onclick="pickColor('#74c0fc')" class="color-dot" style="background:#74c0fc"></span>
+            <span onclick="pickColor('#b197fc')" class="color-dot" style="background:#b197fc"></span>
+            <span onclick="pickColor('#51cf66')" class="color-dot" style="background:#51cf66"></span>
+            <span onclick="pickColor('#ff6b6b')" class="color-dot" style="background:#ff6b6b"></span>
+            <span onclick="pickColor('#ffa94d')" class="color-dot" style="background:#ffa94d"></span>
+          </div>
+        </div>
+        <input type="hidden" id="sh-color" value="#f0a830">
+        <div id="color-preview" style="margin-top:6px;height:20px;border-radius:6px;background:#f0a830;transition:.2s"></div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <button class="btn btn-gold" style="flex:1" onclick="saveShift()">💾 Lưu</button>
+        <button class="btn btn-outline" onclick="document.getElementById('shift-modal').style.display='none'">Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── Leave Request Modal ──────────────────────────────────── -->
+  <div id="req-modal" style="display:none" class="modal-overlay" onclick="closeOnOverlay(event,'req-modal')">
+    <div class="modal" onclick="event.stopPropagation()">
+      <h3 class="mb-3">📋 Tạo yêu cầu</h3>
+      <div class="form-group">
+        <label class="form-label">Nhân viên *</label>
+        <select class="form-control" id="req-emp"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Loại yêu cầu</label>
+        <select class="form-control" id="req-type" onchange="toggleSwapFields()">
+          <option value="leave">🏖️ Nghỉ phép</option>
+          <option value="swap">🔄 Đổi ca</option>
+        </select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label class="form-label">Từ ngày</label>
+          <input class="form-control" id="req-from" type="date">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Đến ngày</label>
+          <input class="form-control" id="req-to" type="date">
+        </div>
+      </div>
+      <div id="swap-fields" style="display:none">
+        <div class="form-group">
+          <label class="form-label">Đổi ca với nhân viên</label>
+          <select class="form-control" id="req-swap-emp"></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ngày muốn đổi ca</label>
+          <input class="form-control" id="req-swap-date" type="date">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Lý do</label>
+        <textarea class="form-control" id="req-reason" rows="2" placeholder="Nhập lý do..."></textarea>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <button class="btn btn-gold" style="flex:1" onclick="saveRequest()">💾 Lưu</button>
+        <button class="btn btn-outline" onclick="document.getElementById('req-modal').style.display='none'">Hủy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shift assign popup (appears on cell click) -->
+  <div id="shift-popup" class="shift-popup" style="display:none"></div>
+
+  <style>
+    .color-dot{display:inline-block;width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:.15s}
+    .color-dot:hover,.color-dot.active{border-color:#fff;transform:scale(1.2)}
+  </style>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdminAuth();
+
+    // ─── State ────────────────────────────────────────────────────────────
+    let allEmployees = [], allShifts = [], scheduleData = null;
+    let editingEmpId = null, editingShiftId = null;
+    let currentWeekStart = getMonday(new Date());
+    let currentReqFilter = 'pending';
+    const DAYS_VI = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
+
+    // ─── Tabs ─────────────────────────────────────────────────────────────
+    function switchTab(name, el) {
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      el.classList.add('active');
+      if (name === 'staff') loadEmployees();
+      else if (name === 'schedule') loadSchedule();
+      else if (name === 'shifts') loadShifts();
+      else if (name === 'requests') loadRequests();
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────────────────
+    function getMonday(d) {
+      const dt = new Date(d);
+      const day = dt.getDay(); // 0=Sun
+      const diff = (day === 0 ? -6 : 1 - day);
+      dt.setDate(dt.getDate() + diff);
+      dt.setHours(0, 0, 0, 0);
+      return dt;
+    }
+    function dateISO(d) { return d.toISOString().split('T')[0]; }
+    function fmtDate(iso) {
+      const d = new Date(iso + 'T00:00:00');
+      return d.toLocaleDateString('vi-VN', { day:'2-digit', month:'2-digit' });
+    }
+    function closeOnOverlay(e, id) {
+      if (e.target.classList.contains('modal-overlay'))
+        document.getElementById(id).style.display = 'none';
+    }
+
+    // ─── Load Stats ───────────────────────────────────────────────────────
+    async function loadStats() {
+      try {
+        const s = await api.get('/employees/stats/overview');
+        document.getElementById('s-total').textContent = s.total;
+        document.getElementById('s-active').textContent = s.active;
+        document.getElementById('s-duty').textContent = s.on_duty_today;
+        document.getElementById('s-pending').textContent = s.pending_requests;
+      } catch (e) { console.error(e); }
+    }
+
+    // ─── Employees ────────────────────────────────────────────────────────
+    const ROLE_LABELS = { manager:'Quản lý', waiter:'Phục vụ', chef:'Bếp trưởng', cashier:'Thu ngân', bartender:'Bartender', cleaner:'Vệ sinh', warehouse_manager:'Quản lý kho' };
+
+    async function loadEmployees() {
+      try {
+        allEmployees = await api.get('/employees');
+        filterEmployees();
+      } catch (e) { console.error(e); }
+    }
+
+    function filterEmployees() {
+      const q = (document.getElementById('emp-search')?.value || '').toLowerCase();
+      const role = document.getElementById('role-filter')?.value || '';
+      const showInactive = document.getElementById('show-inactive')?.checked;
+      let list = allEmployees.filter(e =>
+        (showInactive || e.is_active) &&
+        (!role || e.role === role) &&
+        (e.full_name.toLowerCase().includes(q) || (e.phone || '').includes(q))
+      );
+      renderEmployees(list);
+    }
+
+    function renderEmployees(list) {
+      const grid = document.getElementById('emp-grid');
+      if (!list.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--text-muted)">Chưa có nhân viên nào</div>';
+        return;
+      }
+      grid.innerHTML = list.map(e => `
+        <div class="emp-card${e.is_active ? '' : ' inactive'}">
+          ${e.is_active ? '' : '<div class="inactive-badge">Đã nghỉ</div>'}
+          <div class="emp-avatar">${e.avatar_emoji || '👤'}</div>
+          <div class="emp-name">${e.full_name}</div>
+          <div class="emp-role"><span class="role-badge">${e.role_emoji} ${e.role_label}</span></div>
+          <div class="emp-info">
+            ${e.phone ? `<span>📱 ${e.phone}</span>` : ''}
+            ${e.hire_date ? `<span>📅 Vào làm: ${fmtDate(e.hire_date)}</span>` : ''}
+            ${e.salary ? `<span>💰 ${e.salary.toLocaleString('vi-VN')}đ/tháng</span>` : ''}
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick='openEmpModal(${JSON.stringify(e)})'>✏️ Sửa</button>
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick='openCredModal(${e.id}, "${e.full_name}", "${e.username || ''}")'>🔑 Cấp TK</button>
+            <button class="btn btn-outline btn-sm" style="color:var(--accent-red);border-color:rgba(255,107,107,.3)" onclick="deleteEmployee(${e.id}, '${e.full_name}')">🗑️</button>
+          </div>
+        </div>`).join('');
+    }
+
+    function openEmpModal(e = null) {
+      editingEmpId = e ? e.id : null;
+      document.getElementById('emp-modal-title').textContent = e ? '✏️ Sửa hồ sơ nhân viên' : '👤 Thêm nhân viên mới';
+      document.getElementById('emp-name').value = e ? e.full_name : '';
+      document.getElementById('emp-phone').value = e ? (e.phone || '') : '';
+      document.getElementById('emp-email').value = e ? (e.email || '') : '';
+      document.getElementById('emp-role').value = e ? e.role : 'waiter';
+      document.getElementById('emp-hire').value = e ? (e.hire_date || '') : '';
+      document.getElementById('emp-salary').value = e ? (e.salary || '') : '';
+      document.getElementById('emp-emoji').value = e ? (e.avatar_emoji || '') : '';
+      document.getElementById('emp-notes').value = e ? (e.notes || '') : '';
+      document.getElementById('emp-active-row').style.display = e ? 'block' : 'none';
+      if (e) document.getElementById('emp-active').value = e.is_active ? 'true' : 'false';
+      document.getElementById('emp-modal').style.display = 'flex';
+    }
+
+    async function saveEmployee() {
+      const name = document.getElementById('emp-name').value.trim();
+      if (!name) { showToast('Vui lòng nhập họ tên', 'error'); return; }
+      const data = {
+        full_name: name,
+        phone: document.getElementById('emp-phone').value.trim() || null,
+        email: document.getElementById('emp-email').value.trim() || null,
+        role: document.getElementById('emp-role').value,
+        hire_date: document.getElementById('emp-hire').value || null,
+        salary: parseFloat(document.getElementById('emp-salary').value) || null,
+        avatar_emoji: document.getElementById('emp-emoji').value.trim() || null,
+        notes: document.getElementById('emp-notes').value.trim() || null,
+      };
+      if (editingEmpId) {
+        data.is_active = document.getElementById('emp-active').value === 'true';
+      }
+      try {
+        if (editingEmpId) {
+          await api.put(`/employees/${editingEmpId}`, data);
+          showToast('✅ Đã cập nhật hồ sơ', 'success');
+        } else {
+          await api.post('/employees', data);
+          showToast('✅ Đã thêm nhân viên mới', 'success');
+        }
+        document.getElementById('emp-modal').style.display = 'none';
+        loadEmployees(); loadStats();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    async function deleteEmployee(id, name) {
+      if (!confirm(`Xoá nhân viên "${name}"? Toàn bộ lịch ca và yêu cầu của nhân viên này cũng sẽ bị xoá.`)) return;
+      try {
+        await api.delete(`/employees/${id}`);
+        showToast('Đã xoá nhân viên', 'success');
+        loadEmployees(); loadStats();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    // ─── Credentials ──────────────────────────────────────────────────────
+    let credEmpId = null;
+    function openCredModal(id, name, currentUsername) {
+      credEmpId = id;
+      document.getElementById('cred-modal-title').textContent = `🔑 TK: ${name}`;
+      document.getElementById('cred-username').value = currentUsername || '';
+      document.getElementById('cred-password').value = '';
+      document.getElementById('btn-del-cred').style.display = currentUsername ? 'block' : 'none';
+      document.getElementById('cred-modal').style.display = 'flex';
+    }
+
+    async function saveCredentials() {
+      const username = document.getElementById('cred-username').value.trim();
+      const password = document.getElementById('cred-password').value;
+      if (!username || !password) { showToast('Vui lòng nhập tài khoản và mật khẩu', 'error'); return; }
+      try {
+        await api.post(`/auth/staff/${credEmpId}/credentials`, { username, password });
+        showToast('✅ Đã cập nhật tài khoản', 'success');
+        document.getElementById('cred-modal').style.display = 'none';
+        loadEmployees();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    async function removeCredentials() {
+      if (!confirm('Bạn có chắc muốn xóa quyền đăng nhập của nhân viên này?')) return;
+      try {
+        await api.delete(`/auth/staff/${credEmpId}/credentials`);
+        showToast('✅ Đã xóa quyền đăng nhập', 'success');
+        document.getElementById('cred-modal').style.display = 'none';
+        loadEmployees();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    // ─── Shifts Templates ────────────────────────────────────────────────
+    async function loadShifts() {
+      try {
+        allShifts = await api.get('/employees/shifts/templates');
+        renderShifts();
+      } catch (e) { console.error(e); }
+    }
+
+    function renderShifts() {
+      document.getElementById('shift-list').innerHTML = allShifts.map(s => `
+        <div class="glass" style="padding:18px;border-left:4px solid ${s.color}">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+            <div style="width:12px;height:12px;border-radius:50%;background:${s.color}"></div>
+            <strong>${s.name}</strong>
+            ${s.is_default ? '<span style="font-size:.65rem;background:rgba(240,168,48,.15);color:var(--gold);padding:2px 7px;border-radius:50px">Mặc định</span>' : ''}
+          </div>
+          <div style="font-size:.8rem;color:var(--text-muted)">⏰ ${s.start_time} – ${s.end_time}</div>
+          <div style="display:flex;gap:6px;margin-top:10px">
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick='openShiftModal(${JSON.stringify(s)})'>✏️ Sửa</button>
+            ${!s.is_default ? `<button class="btn btn-outline btn-sm" style="color:var(--accent-red);border-color:rgba(255,107,107,.3)" onclick="deleteShift(${s.id})">🗑️</button>` : ''}
+          </div>
+        </div>`).join('');
+    }
+
+    function openShiftModal(s = null) {
+      editingShiftId = s ? s.id : null;
+      document.getElementById('shift-modal-title').textContent = s ? '✏️ Sửa ca làm' : '🕐 Thêm ca mới';
+      document.getElementById('sh-name').value = s ? s.name : '';
+      document.getElementById('sh-start').value = s ? s.start_time : '06:00';
+      document.getElementById('sh-end').value = s ? s.end_time : '14:00';
+      pickColor(s ? s.color : '#f0a830');
+      document.getElementById('shift-modal').style.display = 'flex';
+    }
+
+    function pickColor(c) {
+      document.getElementById('sh-color').value = c;
+      document.getElementById('color-preview').style.background = c;
+      document.querySelectorAll('.color-dot').forEach(d => {
+        d.classList.toggle('active', d.style.background === c || `rgb(${hexToRgb(c)})` === d.style.background);
+      });
+    }
+    function hexToRgb(hex) {
+      const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+      return `${r}, ${g}, ${b}`;
+    }
+
+    async function saveShift() {
+      const name = document.getElementById('sh-name').value.trim();
+      if (!name) { showToast('Nhập tên ca', 'error'); return; }
+      const data = {
+        name, start_time: document.getElementById('sh-start').value,
+        end_time: document.getElementById('sh-end').value,
+        color: document.getElementById('sh-color').value,
+      };
+      try {
+        if (editingShiftId) await api.put(`/employees/shifts/templates/${editingShiftId}`, data);
+        else await api.post('/employees/shifts/templates', data);
+        showToast('✅ Đã lưu ca làm', 'success');
+        document.getElementById('shift-modal').style.display = 'none';
+        await loadShifts();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    async function deleteShift(id) {
+      if (!confirm('Xoá ca làm này?')) return;
+      try {
+        await api.delete(`/employees/shifts/templates/${id}`);
+        showToast('Đã xoá', 'success');
+        loadShifts();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    // ─── Weekly Schedule ─────────────────────────────────────────────────
+    function goToThisWeek() {
+      currentWeekStart = getMonday(new Date()); loadSchedule();
+    }
+    function changeWeek(delta) {
+      currentWeekStart = new Date(currentWeekStart);
+      currentWeekStart.setDate(currentWeekStart.getDate() + delta * 7);
+      loadSchedule();
+    }
+
+    async function loadSchedule() {
+      if (!allShifts.length) allShifts = await api.get('/employees/shifts/templates');
+      const weekISO = dateISO(currentWeekStart);
+      try {
+        scheduleData = await api.get(`/employees/schedule/week?week_start=${weekISO}`);
+        renderSchedule();
+      } catch (e) { console.error(e); }
+    }
+
+    function renderSchedule() {
+      const d = scheduleData;
+      const today = dateISO(new Date());
+
+      // Header dates
+      const weekEnd = new Date(currentWeekStart);
+      weekEnd.setDate(weekEnd.getDate() + 6);
+      document.getElementById('week-label').textContent =
+        `${fmtDate(dateISO(currentWeekStart))} – ${fmtDate(dateISO(weekEnd))}`;
+
+      // Table head
+      document.getElementById('schedule-head').innerHTML = `<tr>
+        <th class="emp-col">Nhân viên</th>
+        ${d.dates.map((dt, i) => `<th class="${dt === today ? 'today-col' : ''}">${DAYS_VI[i]}<br><span style="font-size:.7rem;color:var(--text-muted)">${fmtDate(dt)}</span></th>`).join('')}
+      </tr>`;
+
+      // Table body
+      document.getElementById('schedule-body').innerHTML = d.employees.length
+        ? d.employees.map(emp => {
+            const cells = d.dates.map(dt => {
+              const empScheds = d.schedules.filter(s => s.employee_id === emp.id && s.work_date === dt);
+              const chips = empScheds.map(sc => `
+                <div class="shift-chip" style="background:${sc.shift_color}22;color:${sc.shift_color};border:1px solid ${sc.shift_color}44">
+                  <span title="${sc.start_time}–${sc.end_time}">${sc.shift_name}</span>
+                  <span class="remove-btn" onclick="removeSchedule(${sc.id})" title="Xoá ca">×</span>
+                </div>`).join('');
+              return `<td class="${dt === today ? 'today-col' : ''}">
+                ${chips}
+                <button class="add-shift-btn" onclick="showShiftPopup(event,${emp.id},'${dt}')">+ ca</button>
+              </td>`;
+            }).join('');
+            return `<tr>
+              <td class="emp-cell"><span style="margin-right:6px">${emp.avatar_emoji}</span>${emp.full_name}</td>
+              ${cells}
+            </tr>`;
+          }).join('')
+        : `<tr><td colspan="${d.dates.length + 1}" style="text-align:center;padding:40px;color:var(--text-muted)">Chưa có nhân viên nào. Hãy thêm nhân viên trước!</td></tr>`;
+
+      // Legend
+      document.getElementById('shift-legend').innerHTML = d.shifts.map(s => `
+        <div style="display:flex;align-items:center;gap:6px;font-size:.78rem">
+          <div style="width:10px;height:10px;border-radius:50%;background:${s.color}"></div>
+          <span>${s.name} (${s.start_time}–${s.end_time})</span>
+        </div>`).join('');
+    }
+
+    // Shift popup
+    let pendingAssign = null;
+    function showShiftPopup(e, empId, date) {
+      e.stopPropagation();
+      const popup = document.getElementById('shift-popup');
+      pendingAssign = { empId, date };
+      popup.innerHTML = allShifts.map(s => `
+        <div class="shift-option" onclick="assignShift(${s.id})">
+          <div class="shift-color-dot" style="background:${s.color}"></div>
+          ${s.name} <span style="color:var(--text-muted);font-size:.75rem;margin-left:auto">${s.start_time}–${s.end_time}</span>
+        </div>`).join('');
+      const rect = e.target.getBoundingClientRect();
+      popup.style.top = (rect.bottom + window.scrollY + 4) + 'px';
+      popup.style.left = (rect.left + window.scrollX) + 'px';
+      popup.style.display = 'block';
+    }
+    document.addEventListener('click', () => { document.getElementById('shift-popup').style.display = 'none'; });
+
+    async function assignShift(shiftId) {
+      document.getElementById('shift-popup').style.display = 'none';
+      if (!pendingAssign) return;
+      try {
+        await api.post('/employees/schedule', {
+          employee_id: pendingAssign.empId,
+          shift_template_id: shiftId,
+          work_date: pendingAssign.date,
+        });
+        loadSchedule();
+        loadStats();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    async function removeSchedule(scheduleId) {
+      if (!confirm('Xoá ca này khỏi lịch?')) return;
+      try {
+        await api.delete(`/employees/schedule/${scheduleId}`);
+        loadSchedule();
+        loadStats();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    // ─── Leave Requests ──────────────────────────────────────────────────
+    async function loadRequests() {
+      const url = currentReqFilter === 'all' ? '/employees/requests/all' : `/employees/requests/all?status=${currentReqFilter}`;
+      try {
+        const reqs = await api.get(url);
+        renderRequests(reqs);
+      } catch (e) { console.error(e); }
+    }
+
+    function filterReq(f) {
+      currentReqFilter = f;
+      document.getElementById('req-f-pending').classList.toggle('active', f === 'pending');
+      document.getElementById('req-f-all').classList.toggle('active', f === 'all');
+      loadRequests();
+    }
+
+    // Make buttons "active" style
+    document.getElementById('req-f-pending').style.cssText += ';outline:none';
+
+    function renderRequests(reqs) {
+      const typeLabel = { leave: '🏖️ Nghỉ phép', swap: '🔄 Đổi ca' };
+      document.getElementById('req-list').innerHTML = reqs.length
+        ? reqs.map(r => `
+          <div class="req-item">
+            <div style="flex:1">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+                <strong>${r.employee_name}</strong>
+                <span class="req-type-badge ${r.request_type === 'leave' ? 'req-leave' : 'req-swap'}">${typeLabel[r.request_type]}</span>
+                <span class="status-${r.status}">${r.status === 'pending' ? '⏳ Chờ duyệt' : r.status === 'approved' ? '✅ Đã duyệt' : '❌ Từ chối'}</span>
+              </div>
+              <div style="font-size:.82rem;color:var(--text-muted)">
+                📅 ${fmtDate(r.from_date)} – ${fmtDate(r.to_date)}
+                ${r.request_type === 'swap' && r.swap_with_name ? `• Đổi với: <strong>${r.swap_with_name}</strong> ngày ${fmtDate(r.swap_date)}` : ''}
+              </div>
+              ${r.reason ? `<div style="font-size:.8rem;color:var(--text-secondary);margin-top:4px">💬 ${r.reason}</div>` : ''}
+              <div style="font-size:.72rem;color:var(--text-muted);margin-top:4px">${new Date(r.created_at).toLocaleString('vi-VN')}</div>
+            </div>
+            ${r.status === 'pending' ? `
+            <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
+              <button class="btn btn-sm" style="background:rgba(81,207,102,0.15);color:var(--accent-green);border:1px solid rgba(81,207,102,.3)" onclick="reviewRequest(${r.id},'approved')">✅ Duyệt</button>
+              <button class="btn btn-sm" style="background:rgba(255,107,107,0.12);color:var(--accent-red);border:1px solid rgba(255,107,107,.3)" onclick="reviewRequest(${r.id},'rejected')">❌ Từ chối</button>
+              <button class="btn btn-outline btn-sm" onclick="deleteRequest(${r.id})" title="Xoá">🗑️</button>
+            </div>` : `
+            <button class="btn btn-outline btn-sm" onclick="deleteRequest(${r.id})" title="Xoá" style="align-self:flex-start">🗑️</button>`}
+          </div>`).join('')
+        : '<div style="text-align:center;padding:40px;color:var(--text-muted)">Không có yêu cầu nào</div>';
+    }
+
+    async function reviewRequest(id, status) {
+      try {
+        const res = await api.patch(`/employees/requests/${id}`, { status });
+        showToast(res.message, 'success');
+        loadRequests(); loadStats();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+    async function deleteRequest(id) {
+      if (!confirm('Xoá yêu cầu này?')) return;
+      try {
+        await api.delete(`/employees/requests/${id}`);
+        showToast('Đã xoá', 'success');
+        loadRequests(); loadStats();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    function openReqModal() {
+      const empSel = document.getElementById('req-emp');
+      const swapSel = document.getElementById('req-swap-emp');
+      empSel.innerHTML = swapSel.innerHTML = allEmployees.filter(e => e.is_active)
+        .map(e => `<option value="${e.id}">${e.avatar_emoji} ${e.full_name}</option>`).join('');
+      const today = dateISO(new Date());
+      document.getElementById('req-from').value = today;
+      document.getElementById('req-to').value = today;
+      document.getElementById('req-type').value = 'leave';
+      toggleSwapFields();
+      document.getElementById('req-reason').value = '';
+      document.getElementById('req-modal').style.display = 'flex';
+    }
+    function toggleSwapFields() {
+      const isSwap = document.getElementById('req-type').value === 'swap';
+      document.getElementById('swap-fields').style.display = isSwap ? 'block' : 'none';
+    }
+
+    async function saveRequest() {
+      const empId = parseInt(document.getElementById('req-emp').value);
+      const reqType = document.getElementById('req-type').value;
+      const data = {
+        employee_id: empId, request_type: reqType,
+        from_date: document.getElementById('req-from').value,
+        to_date: document.getElementById('req-to').value,
+        reason: document.getElementById('req-reason').value.trim() || null,
+      };
+      if (reqType === 'swap') {
+        data.swap_with_employee_id = parseInt(document.getElementById('req-swap-emp').value);
+        data.swap_date = document.getElementById('req-swap-date').value || null;
+      }
+      try {
+        await api.post('/employees/requests', data);
+        showToast('✅ Đã tạo yêu cầu', 'success');
+        document.getElementById('req-modal').style.display = 'none';
+        loadRequests(); loadStats();
+      } catch (e) { showToast('Lỗi: ' + e.message, 'error'); }
+    }
+
+    // ─── Init ─────────────────────────────────────────────────────────────
+    async function init() {
+      await Promise.all([loadStats(), loadEmployees(), loadShifts()]);
+    }
+    init();
+  </script>
+</body>
+</html>
+

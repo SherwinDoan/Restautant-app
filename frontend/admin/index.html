@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard - Golden Lotus</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    .admin-layout{display:flex;min-height:100vh;padding-top:80px}
+    .admin-sidebar{width:240px;flex-shrink:0;background:rgba(10,10,18,0.95);border-right:1px solid var(--border-glass);padding:24px 0;position:fixed;top:80px;bottom:0;left:0;overflow-y:auto;z-index:100}
+    .sidebar-section{padding:8px 16px 4px;font-size:.7rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px}
+    .sidebar-item{display:flex;align-items:center;gap:10px;padding:10px 20px;color:var(--text-secondary);text-decoration:none;font-size:.875rem;font-weight:500;transition:var(--transition-fast);border-left:2px solid transparent;margin:2px 0}
+    .sidebar-item:hover,.sidebar-item.active{color:var(--gold);background:rgba(240,168,48,0.08);border-left-color:var(--gold)}
+    .admin-main{margin-left:240px;flex:1;padding:32px}
+    .stat-card{padding:24px;border-radius:var(--radius-lg);background:var(--bg-card);border:1px solid var(--border-glass);transition:var(--transition)}
+    .stat-card:hover{border-color:var(--border-hover);transform:translateY(-2px)}
+    .stat-icon{font-size:2rem;margin-bottom:12px}
+    .stat-value{font-size:1.8rem;font-weight:800;font-family:'Playfair Display',serif}
+    .stat-label{font-size:.8rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-top:4px}
+    .bar-chart{display:flex;align-items:flex-end;gap:8px;height:160px}
+    .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+    .bar{width:100%;border-radius:6px 6px 0 0;background:linear-gradient(to top,var(--gold-dark),var(--gold));min-height:4px;transition:height .6s;position:relative;cursor:pointer}
+    .bar:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:rgba(20,20,30,.95);border:1px solid var(--border-glass);border-radius:6px;padding:4px 10px;font-size:.75rem;white-space:nowrap;color:var(--text-primary);margin-bottom:6px}
+    .bar-label{font-size:.7rem;color:var(--text-muted)}
+    .table-cell{aspect-ratio:1;border-radius:var(--radius-md);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--border-glass);background:var(--bg-card);cursor:pointer;transition:var(--transition);font-size:.8rem;font-weight:600}
+    .table-cell.available{border-color:rgba(81,207,102,.3)}
+    .table-cell.occupied{border-color:rgba(255,107,107,.3);background:rgba(255,107,107,.06)}
+    .table-cell.reserved{border-color:rgba(255,209,102,.3);background:rgba(255,209,102,.06)}
+    .table-cell:hover{transform:scale(1.05)}
+    .table-num{font-size:1.2rem;font-weight:800;font-family:'Playfair Display',serif}
+    .order-row{display:flex;align-items:center;gap:16px;padding:14px 16px;border-radius:var(--radius-md);background:rgba(255,255,255,.03);margin-bottom:8px;transition:var(--transition-fast);cursor:pointer}
+    .order-row:hover{background:rgba(255,255,255,.06)}
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <a href="../index.html" class="navbar-brand"><span class="logo-icon">&#127800;</span><span class="logo-text">Golden Lotus</span></a>
+    <ul class="navbar-nav">
+      <li><span id="admin-name-display" style="color:var(--gold);font-weight:600;padding:8px 16px">Admin</span></li>
+      <li><button class="btn btn-outline btn-sm" onclick="adminLogout()">Dang xuat</button></li>
+    </ul>
+  </nav>
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+    </aside>
+    <main class="admin-main">
+      <div style="margin-bottom:32px">
+        <h1>&#128202; Dashboard</h1>
+        <p>Tong quan hoat dong kinh doanh hom nay</p>
+      </div>
+      <div class="grid-4 mb-3">
+        <div class="stat-card"><div class="stat-icon">&#128203;</div><div class="stat-value text-gradient" id="stat-orders-today">-</div><div class="stat-label">Don hom nay</div></div>
+        <div class="stat-card"><div class="stat-icon">&#128176;</div><div class="stat-value text-gradient" id="stat-revenue-today">-</div><div class="stat-label">Doanh thu hom nay</div></div>
+        <div class="stat-card"><div class="stat-icon">&#129681;</div><div class="stat-value text-gradient" id="stat-tables">-</div><div class="stat-label">Ban dang phuc vu</div></div>
+        <div class="stat-card"><div class="stat-icon">&#9203;</div><div class="stat-value text-gradient" id="stat-pending">-</div><div class="stat-label">Don cho xu ly</div></div>
+      </div>
+      <div class="grid-2 mb-3">
+        <div class="glass" style="padding:24px">
+          <h3 class="mb-3">&#128200; Doanh Thu 7 Ngay</h3>
+          <div class="bar-chart" id="revenue-chart"></div>
+        </div>
+        <div class="glass" style="padding:24px">
+          <h3 class="mb-3">&#127869; Mon Ban Chay</h3>
+          <div id="popular-items"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="glass" style="padding:24px">
+          <div class="flex-between mb-3"><h3>&#128203; Don Hang Dang Xu Ly</h3><a href="orders.html" class="btn btn-outline btn-sm">Xem tat ca</a></div>
+          <div id="live-orders"></div>
+        </div>
+        <div class="glass" style="padding:24px">
+          <div class="flex-between mb-3"><h3>&#129681; Tinh Trang Ban</h3><a href="tables.html" class="btn btn-outline btn-sm">Quan ly</a></div>
+          <div class="grid-auto" style="grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:10px" id="table-overview"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="../js/api.js"></script>
+  <script src="../js/auth.js"></script>
+  <script>
+    requireAdminAuth();
+    async function loadDashboard() {
+      try {
+        const [stats, revenue, popular, tables] = await Promise.all([
+          api.get('/stats/summary'), api.get('/stats/revenue'),
+          api.get('/stats/popular-items'), api.get('/tables')
+        ]);
+        document.getElementById('stat-orders-today').textContent = stats.total_orders_today;
+        document.getElementById('stat-revenue-today').textContent = formatPrice(stats.revenue_today);
+        const occupied = tables.filter(t=>t.status==='occupied').length;
+        document.getElementById('stat-tables').textContent = occupied + '/' + tables.length;
+        document.getElementById('stat-pending').textContent = stats.pending_orders;
+        const maxRev = Math.max(...revenue.map(r=>r.revenue),1);
+        document.getElementById('revenue-chart').innerHTML = revenue.map(r=>`<div class="bar-wrap"><div class="bar" style="height:${Math.max((r.revenue/maxRev)*140,4)}px" data-tip="${formatPrice(r.revenue)}"></div><div class="bar-label">${r.date.slice(5)}</div></div>`).join('');
+        document.getElementById('popular-items').innerHTML = popular.slice(0,5).map((item,i)=>`<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><div style="width:24px;height:24px;border-radius:50%;background:rgba(240,168,48,.15);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700">${i+1}</div><div style="flex:1"><div style="font-size:.875rem;font-weight:600">${item.name}</div><div style="font-size:.75rem;color:var(--text-muted)">${item.total_sold} suat da ban</div></div><div style="font-size:.875rem;color:var(--gold);font-weight:600">${formatPrice(item.total_revenue)}</div></div>`).join('')||'<p style="color:var(--text-muted);text-align:center;padding:20px">Chua co du lieu</p>';
+        const orders = await api.get('/orders').catch(()=>[]);
+        const activeOrders = (Array.isArray(orders)?orders:[]).filter(o=>!['paid','cancelled'].includes(o.status)).slice(0,5);
+        document.getElementById('live-orders').innerHTML = activeOrders.length ? activeOrders.map(o=>`<div class="order-row" onclick="window.location='orders.html'"><div style="font-weight:700;min-width:60px">#${String(o.id).padStart(4,'0')}</div><div style="flex:1"><div style="font-size:.875rem;font-weight:600">${o.customer_name||'Khach vang lai'}</div><div style="font-size:.8rem;color:var(--text-muted)">Ban ${o.table_id||'N/A'} - ${o.items?.length||0} mon</div></div><div style="color:var(--gold);font-weight:700;margin-right:8px">${formatPrice(o.total)}</div>${getStatusBadge(o.status)}</div>`).join('') : '<div class="empty-state"><div class="empty-icon">&#9989;</div><p>Khong co don dang xu ly</p></div>';
+        document.getElementById('table-overview').innerHTML = tables.map(t=>`<div class="table-cell ${t.status}" title="Ban ${t.number} - ${t.capacity} cho"><div class="table-num">${t.number}</div><div style="font-size:.65rem;color:var(--text-muted)">${t.capacity} cho</div><div style="font-size:.7rem;margin-top:2px">${t.status==='available'?'&#129001;':t.status==='occupied'?'&#128308;':'&#129000;'}</div></div>`).join('');
+      } catch(e) { console.error(e); }
+    }
+    loadDashboard();
+    setInterval(loadDashboard, 30000);
+  </script>
+</body>
+</html>
+
+
