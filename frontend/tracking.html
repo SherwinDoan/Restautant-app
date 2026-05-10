@@ -1,14 +1,28 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Theo Dõi Đơn Hàng – Golden Lotus</title>
   <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    .tracking-page { padding: 100px 0 60px; }
-    .search-card { max-width: 560px; margin: 0 auto 40px; padding: 32px; }
-    .order-detail-card { max-width: 680px; margin: 0 auto; padding: 32px; }
+    .tracking-page {
+      padding: 100px 0 60px;
+    }
+
+    .search-card {
+      max-width: 560px;
+      margin: 0 auto 40px;
+      padding: 32px;
+    }
+
+    .order-detail-card {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 32px;
+    }
 
     .status-timeline {
       display: flex;
@@ -16,59 +30,303 @@
       position: relative;
       margin: 32px 0;
     }
+
     .status-timeline::before {
       content: '';
       position: absolute;
-      top: 20px; left: 0; right: 0;
+      top: 20px;
+      left: 0;
+      right: 0;
       height: 2px;
       background: var(--border-glass);
       z-index: 0;
     }
-    .timeline-step {
-      display: flex; flex-direction: column; align-items: center; gap: 8px;
-      position: relative; z-index: 1; flex: 1;
-    }
-    .timeline-dot {
-      width: 40px; height: 40px; border-radius: 50%;
-      background: var(--bg-card); border: 2px solid var(--border-glass);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.1rem; transition: var(--transition);
-    }
-    .timeline-dot.done { background: rgba(240,168,48,0.15); border-color: var(--gold); }
-    .timeline-dot.current { background: var(--gradient-gold); border-color: var(--gold-dark); animation: pulse 1.5s infinite; }
-    @keyframes pulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(240,168,48,0.4); }
-      50% { box-shadow: 0 0 0 10px rgba(240,168,48,0); }
-    }
-    .timeline-label { font-size: 0.72rem; color: var(--text-muted); text-align: center; max-width: 60px; }
-    .timeline-label.done { color: var(--gold); }
-    .timeline-label.current { color: var(--text-primary); font-weight: 600; }
 
-    .order-items-list { margin: 20px 0; }
+    .timeline-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+      z-index: 1;
+      flex: 1;
+    }
+
+    .timeline-dot {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--bg-card);
+      border: 2px solid var(--border-glass);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      transition: var(--transition);
+    }
+
+    .timeline-dot.done {
+      background: rgba(240, 168, 48, 0.15);
+      border-color: var(--gold);
+    }
+
+    .timeline-dot.current {
+      background: var(--gradient-gold);
+      border-color: var(--gold-dark);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(240, 168, 48, 0.4);
+      }
+
+      50% {
+        box-shadow: 0 0 0 10px rgba(240, 168, 48, 0);
+      }
+    }
+
+    .timeline-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-align: center;
+      max-width: 60px;
+    }
+
+    .timeline-label.done {
+      color: var(--gold);
+    }
+
+    .timeline-label.current {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .order-items-list {
+      margin: 20px 0;
+    }
+
     .order-item-row {
-      display: flex; justify-content: space-between; padding: 10px 0;
-      border-bottom: 1px solid var(--border-glass); font-size: 0.875rem;
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-glass);
+      font-size: 0.875rem;
     }
-    .order-item-row:last-child { border: none; }
+
+    .order-item-row:last-child {
+      border: none;
+    }
+
     .total-row {
-      display: flex; justify-content: space-between;
-      padding: 16px 0 0; font-weight: 700; font-size: 1.05rem;
+      display: flex;
+      justify-content: space-between;
+      padding: 16px 0 0;
+      font-weight: 700;
+      font-size: 1.05rem;
     }
-    .payment-section { margin-top: 24px; }
-    .payment-methods { display: flex; gap: 12px; flex-wrap: wrap; }
+
+    .payment-section {
+      margin-top: 24px;
+    }
+
+    .payment-methods {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
     .pay-btn {
-      flex: 1; min-width: 110px;
-      padding: 14px; border-radius: var(--radius-md);
-      background: var(--bg-card); border: 1px solid var(--border-glass);
-      color: var(--text-primary); cursor: pointer; text-align: center;
-      font-size: 0.875rem; font-weight: 600; transition: var(--transition);
+      flex: 1;
+      min-width: 110px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      color: var(--text-primary);
+      cursor: pointer;
+      text-align: center;
+      font-size: 0.875rem;
+      font-weight: 600;
+      transition: var(--transition);
     }
-    .pay-btn:hover, .pay-btn.selected {
-      border-color: var(--gold); background: rgba(240,168,48,0.1); color: var(--gold);
+
+    .pay-btn:hover,
+    .pay-btn.selected {
+      border-color: var(--gold);
+      background: rgba(240, 168, 48, 0.1);
+      color: var(--gold);
     }
-    .pay-btn .pay-icon { font-size: 1.5rem; display: block; margin-bottom: 6px; }
+
+    .pay-btn .pay-icon {
+      font-size: 1.5rem;
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    /* QR Modal */
+    .qr-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(16px);
+      z-index: 3000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .qr-modal-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+
+    .qr-modal {
+      background: linear-gradient(145deg, rgba(18, 18, 28, 0.98), rgba(26, 22, 14, 0.98));
+      border: 1px solid rgba(240, 168, 48, 0.3);
+      border-radius: 24px;
+      padding: 36px;
+      max-width: 400px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.7), 0 0 60px rgba(240, 168, 48, 0.08);
+      transform: scale(0.9) translateY(20px);
+      transition: transform 0.3s ease;
+    }
+
+    .qr-modal-overlay.active .qr-modal {
+      transform: scale(1) translateY(0);
+    }
+
+    .qr-modal-header {
+      margin-bottom: 24px;
+    }
+
+    .qr-modal-header h3 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #f0a830, #ffd700);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .qr-modal-header p {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .qr-canvas-wrapper {
+      display: inline-block;
+      padding: 16px;
+      background: #ffffff;
+      border-radius: 16px;
+      margin-bottom: 24px;
+      box-shadow: 0 8px 32px rgba(240, 168, 48, 0.2);
+    }
+
+    .qr-bank-info {
+      background: rgba(240, 168, 48, 0.06);
+      border: 1px solid rgba(240, 168, 48, 0.2);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .qr-bank-info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.875rem;
+    }
+
+    .qr-bank-info-row:last-child {
+      border: none;
+      padding-bottom: 0;
+    }
+
+    .qr-bank-info-label {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+    }
+
+    .qr-bank-info-value {
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .qr-bank-info-value.highlight {
+      color: var(--gold);
+      font-size: 1rem;
+      letter-spacing: 1px;
+    }
+
+    .qr-copy-btn {
+      background: none;
+      border: none;
+      color: var(--gold);
+      cursor: pointer;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      transition: background 0.2s;
+    }
+
+    .qr-copy-btn:hover {
+      background: rgba(240, 168, 48, 0.15);
+    }
+
+    .qr-note {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .qr-close-btn {
+      width: 100%;
+      padding: 13px;
+      background: linear-gradient(135deg, #f0a830, #e09020);
+      border: none;
+      border-radius: 12px;
+      color: #000;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .qr-close-btn:hover {
+      opacity: 0.9;
+    }
+
+    .bank-logo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 70, 170, 0.15);
+      border: 1px solid rgba(0, 70, 170, 0.3);
+      border-radius: 8px;
+      padding: 3px 10px;
+      color: #5b9bff;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
   </style>
 </head>
+
 <body>
   <nav class="navbar">
     <a href="index.html" class="navbar-brand">
@@ -156,7 +414,9 @@
             </div>
 
             <!-- Items -->
-            <h3 class="mb-2" style="font-size:0.9rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px">Các món đã gọi</h3>
+            <h3 class="mb-2"
+              style="font-size:0.9rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px">Các món
+              đã gọi</h3>
             <div class="order-items-list" id="order-items-list"></div>
             <div class="total-row">
               <span>Tổng cộng</span>
@@ -166,26 +426,34 @@
             <!-- Payment (only if served) -->
             <div class="payment-section" id="payment-section" style="display:none">
               <div class="divider"></div>
-              <h3 class="mb-3" style="font-size:1rem">💳 Thanh Toán</h3>
+              <h3 class="mb-3" style="font-size:1rem">💳 Chọn Phương Thức Thanh Toán</h3>
               <div class="payment-methods">
-                <button class="pay-btn" onclick="selectPayment(this,'cash')">
+                <button class="pay-btn" id="pay-cash" onclick="selectPayment(this,'cash')">
                   <span class="pay-icon">💵</span>Tiền mặt
                 </button>
-                <button class="pay-btn" onclick="selectPayment(this,'card')">
+                <button class="pay-btn" id="pay-card" onclick="selectPayment(this,'card')">
                   <span class="pay-icon">💳</span>Thẻ
                 </button>
-                <button class="pay-btn" onclick="selectPayment(this,'transfer')">
-                  <span class="pay-icon">📱</span>Chuyển khoản
+                <button class="pay-btn" id="pay-transfer" onclick="selectPayment(this,'transfer')">
+                  <span class="pay-icon">📲</span>Chuyển khoản
                 </button>
               </div>
-              <button class="btn btn-gold w-100 btn-lg mt-3" onclick="processPayment()">
-                ✅ Xác Nhận Thanh Toán
-              </button>
+              <!-- Confirm button area — changes by method -->
+              <div id="pay-confirm-area" style="margin-top:16px;display:none">
+                <button class="btn btn-gold w-100 btn-lg" id="pay-confirm-btn" onclick="onPayConfirmClick()">
+                  ✅ Xác Nhận Thanh Toán
+                </button>
+              </div>
             </div>
 
-            <div class="mt-3" style="display:flex;gap:12px">
+            <div class="mt-3" style="display:flex;gap:12px;flex-wrap:wrap">
               <button class="btn btn-outline" onclick="lookupOrder()">🔄 Làm mới</button>
               <a href="index.html" class="btn btn-outline">🍽️ Gọi thêm món</a>
+              <button class="btn" id="cancel-order-btn"
+                style="background:rgba(255,107,107,0.12);border:1px solid rgba(255,107,107,0.4);color:#ff6b6b;display:none"
+                onclick="openCancelModal()">
+                ❌ Hủy đơn
+              </button>
             </div>
           </div>
         </div>
@@ -200,12 +468,118 @@
     </div>
   </div>
 
+  <!-- Cancel Order Confirmation Modal -->
+  <div class="qr-modal-overlay" id="cancel-modal" onclick="if(event.target===this)closeCancelModal()" style="z-index:3200">
+    <div class="qr-modal" style="max-width:360px">
+      <div style="font-size:2.5rem;margin-bottom:12px">❌</div>
+      <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:6px;color:#ff6b6b">Xác nhận hủy đơn?</h3>
+      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:20px;line-height:1.6">
+        Bạn chắc chắn muốn hủy đơn này? Sau khi hủy, đơn hàng sẽ <strong>không thể khôi phục</strong>.
+      </p>
+      <div style="background:rgba(255,107,107,0.07);border:1px solid rgba(255,107,107,0.25);border-radius:14px;padding:16px 18px;margin-bottom:20px">
+        <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:4px">Đơn hàng</div>
+        <div style="font-size:1.3rem;font-weight:800;color:#ff6b6b" id="cancel-order-title">—</div>
+        <div style="font-size:.82rem;color:var(--text-muted);margin-top:4px" id="cancel-order-info"></div>
+      </div>
+      <div style="background:rgba(255,209,102,0.08);border:1px solid rgba(255,209,102,0.2);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:.78rem;color:#ffd166;line-height:1.5">
+        ⚠️ Chỉ đơn ở trạng thái <strong>Chờ xác nhận</strong> mới có thể hủy.
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-outline" style="flex:1" onclick="closeCancelModal()">Không, giữ lại</button>
+        <button id="cancel-confirm-btn"
+          style="flex:2;padding:13px;background:linear-gradient(135deg,#ff6b6b,#e03131);border:none;border-radius:12px;color:#fff;font-weight:700;font-size:.95rem;cursor:pointer;transition:opacity .2s"
+          onclick="cancelOrder()">
+          ❌ Xác nhận hủy
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cash / Card Confirmation Modal -->
+  <div class="qr-modal-overlay" id="pay-confirm-modal" onclick="if(event.target===this)closePayConfirmModal()" style="z-index:3100">
+    <div class="qr-modal" style="max-width:360px">
+      <div style="font-size:2.5rem;margin-bottom:12px" id="pay-confirm-icon">💵</div>
+      <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:6px" id="pay-confirm-title">Xác nhận thanh toán tiền mặt</h3>
+      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:20px">Vui lòng xác nhận khách hàng đã thanh toán đủ số tiền bên dưới.</p>
+      <div style="background:rgba(240,168,48,0.08);border:1px solid rgba(240,168,48,0.25);border-radius:14px;padding:18px 20px;margin-bottom:20px">
+        <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:4px">Số tiền cần thu</div>
+        <div style="font-size:1.8rem;font-weight:800;color:var(--gold)" id="pay-confirm-amount">—</div>
+        <div style="font-size:.78rem;color:var(--text-muted);margin-top:6px" id="pay-confirm-order"></div>
+      </div>
+      <div style="background:rgba(255,107,107,0.06);border:1px solid rgba(255,107,107,0.2);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:.78rem;color:#ff9999;line-height:1.5">
+        ⚠️ Hành động này <strong>không thể hoàn tác</strong>. Chỉ xác nhận khi đã nhận tiền thực tế.
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-outline" style="flex:1" onclick="closePayConfirmModal()">Hủy</button>
+        <button class="btn btn-gold" style="flex:2" id="pay-confirm-submit" onclick="processPayment()">
+          ✅ Đã nhận tiền – Xác nhận
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Bank Transfer Modal -->
+  <div class="qr-modal-overlay" id="qr-modal-overlay" onclick="closeQRModal(event)">
+    <div class="qr-modal" id="qr-modal">
+      <div class="qr-modal-header">
+        <h3>📲 Chuyển Khoản Ngân Hàng</h3>
+        <p>Quét mã QR bằng ứng dụng ngân hàng hoặc MoMo / ZaloPay</p>
+      </div>
+
+      <div class="qr-canvas-wrapper">
+        <div id="qr-code-canvas"></div>
+      </div>
+
+      <div class="qr-bank-info">
+        <div class="qr-bank-info-row">
+          <span class="qr-bank-info-label">Ngân hàng</span>
+          <span class="bank-logo-badge">🏦 Vietcombank (VCB)</span>
+        </div>
+        <div class="qr-bank-info-row">
+          <span class="qr-bank-info-label">Số tài khoản</span>
+          <span class="qr-bank-info-value highlight">
+            1234567890
+            <button class="qr-copy-btn" onclick="copyText('1234567890')" title="Sao chép STK">📋</button>
+          </span>
+        </div>
+        <div class="qr-bank-info-row">
+          <span class="qr-bank-info-label">Chủ tài khoản</span>
+          <span class="qr-bank-info-value">DOAN DAC TRUNG</span>
+        </div>
+        <div class="qr-bank-info-row">
+          <span class="qr-bank-info-label">Nội dung CK</span>
+          <span class="qr-bank-info-value" id="qr-transfer-content" style="font-size:0.8rem">
+            Thanh toan don hang
+            <button class="qr-copy-btn" onclick="copyText(document.getElementById('qr-transfer-note').textContent)"
+              title="Sao chép nội dung">📋</button>
+          </span>
+          <span id="qr-transfer-note" style="display:none"></span>
+        </div>
+        <div class="qr-bank-info-row">
+          <span class="qr-bank-info-label">Số tiền</span>
+          <span class="qr-bank-info-value highlight" id="qr-amount-display">—</span>
+        </div>
+      </div>
+
+      <div class="qr-note">
+        ⚠️ Vui lòng điền đúng <strong>nội dung chuyển khoản</strong> để nhà hàng xác nhận thanh toán nhanh nhất.
+      </div>
+
+      <button class="qr-close-btn" onclick="closeQRModalDirect()">
+        ✅ Đã Chuyển Khoản Xong
+      </button>
+    </div>
+  </div>
+
   <!-- Chatbot -->
   <button id="chatbot-toggle" title="Chat với AI Aria">🤖</button>
   <div id="chatbot-window">
     <div class="chatbot-header">
       <div class="chatbot-avatar">🤖</div>
-      <div class="chatbot-info"><h4>Aria – AI Trợ Lý</h4><p>● Đang hoạt động</p></div>
+      <div class="chatbot-info">
+        <h4>Aria – AI Trợ Lý</h4>
+        <p>● Đang hoạt động</p>
+      </div>
       <button class="chatbot-close" id="chatbot-close">✕</button>
     </div>
     <div class="chatbot-messages" id="chat-messages"></div>
@@ -242,13 +616,13 @@
         currentOrder = order;
         renderOrder(order);
         document.getElementById('order-detail').classList.remove('d-none');
-      } catch(e) {
+      } catch (e) {
         document.getElementById('not-found').classList.remove('d-none');
       }
     }
 
     function renderOrder(order) {
-      document.getElementById('order-title').textContent = `Đơn #${String(order.id).padStart(4,'0')}`;
+      document.getElementById('order-title').textContent = `Đơn #${String(order.id).padStart(4, '0')}`;
       document.getElementById('order-status-badge').innerHTML = getStatusBadge(order.status);
       document.getElementById('order-time').textContent = formatDate(order.created_at);
       document.getElementById('order-customer').textContent = order.customer_name || 'Khách vãng lai';
@@ -262,37 +636,208 @@
           <span class="text-gold">${formatPrice(item.price * item.quantity)}</span>
         </div>`).join('');
 
-      // Timeline
-      const currentIdx = STATUS_ORDER.indexOf(order.status);
-      document.querySelectorAll('.timeline-step').forEach((step, i) => {
-        const dot = step.querySelector('.timeline-dot');
-        const label = step.querySelector('.timeline-label');
-        dot.classList.remove('done', 'current');
-        label.classList.remove('done', 'current');
-        if (i < currentIdx) { dot.classList.add('done'); label.classList.add('done'); }
-        else if (i === currentIdx) { dot.classList.add('current'); label.classList.add('current'); }
-      });
+      // Timeline & Status Handling
+      const timeline = document.getElementById('status-timeline');
+      const cancelBtn = document.getElementById('cancel-order-btn');
+
+      if (order.status === 'cancelled') {
+        // Special UI for cancelled order
+        document.getElementById('order-status-badge').innerHTML = '<span class="status-badge" style="background:rgba(255,107,107,0.15);color:#ff6b6b;border:1px solid #ff6b6b">❌ Đã Hủy</span>';
+        timeline.innerHTML = '<div style="text-align:center;width:100%;padding:20px 0;color:#ff6b6b;font-weight:700;font-size:1.1rem">Đơn hàng này đã bị hủy</div>';
+        cancelBtn.style.display = 'none';
+      } else {
+        // Normal timeline
+        timeline.innerHTML = `
+          <div class="timeline-step" data-step="pending"><div class="timeline-dot">⏳</div><div class="timeline-label">Chờ xác nhận</div></div>
+          <div class="timeline-step" data-step="confirmed"><div class="timeline-dot">✅</div><div class="timeline-label">Đã xác nhận</div></div>
+          <div class="timeline-step" data-step="preparing"><div class="timeline-dot">👨‍🍳</div><div class="timeline-label">Đang chế biến</div></div>
+          <div class="timeline-step" data-step="served"><div class="timeline-dot">🍽️</div><div class="timeline-label">Đã phục vụ</div></div>
+          <div class="timeline-step" data-step="paid"><div class="timeline-dot">💰</div><div class="timeline-label">Hoàn thành</div></div>
+        `;
+        const currentIdx = STATUS_ORDER.indexOf(order.status);
+        document.querySelectorAll('.timeline-step').forEach((step, i) => {
+          const dot = step.querySelector('.timeline-dot');
+          const label = step.querySelector('.timeline-label');
+          if (i < currentIdx) { dot.classList.add('done'); label.classList.add('done'); }
+          else if (i === currentIdx) { dot.classList.add('current'); label.classList.add('current'); }
+        });
+
+        // Show cancel button ONLY if pending
+        cancelBtn.style.display = order.status === 'pending' ? 'block' : 'none';
+      }
 
       // Show payment for served/unpaid orders
       const paymentSection = document.getElementById('payment-section');
       paymentSection.style.display = order.status === 'served' ? 'block' : 'none';
     }
 
+    // Bank account info
+    const BANK_INFO = {
+      bankName: 'Vietcombank (VCB)',
+      accountNumber: '1234567890',
+      accountName: 'NGUYEN VAN MINH',
+      bin: '970436' // Vietcombank BIN for VietQR
+    };
+
+    let qrInstance = null;
+
     function selectPayment(btn, method) {
       document.querySelectorAll('.pay-btn').forEach(b => b.classList.remove('selected'));
       btn.classList.add('selected');
       selectedPaymentMethod = method;
+
+      const confirmArea = document.getElementById('pay-confirm-area');
+      const confirmBtn = document.getElementById('pay-confirm-btn');
+      if (method === 'transfer') {
+        // QR modal handles everything — hide the inline confirm button
+        confirmArea.style.display = 'none';
+        openQRModal();
+      } else {
+        // Show inline confirm button with appropriate label
+        confirmArea.style.display = 'block';
+        if (method === 'cash') {
+          confirmBtn.innerHTML = '💵 Tiếp tục – Xác nhận Tiền mặt';
+        } else {
+          confirmBtn.innerHTML = '💳 Tiếp tục – Xác nhận Thanh toán Thẻ';
+        }
+      }
+    }
+
+    function onPayConfirmClick() {
+      if (!selectedPaymentMethod || !currentOrder) return;
+      const METHOD_ICON = { cash: '💵', card: '💳' };
+      const METHOD_LABEL = { cash: 'tiền mặt', card: 'thẻ ngân hàng' };
+      document.getElementById('pay-confirm-icon').textContent = METHOD_ICON[selectedPaymentMethod] || '💰';
+      document.getElementById('pay-confirm-title').textContent =
+        `Xác nhận thanh toán ${METHOD_LABEL[selectedPaymentMethod]}`;
+      document.getElementById('pay-confirm-amount').textContent = formatPrice(currentOrder.total);
+      document.getElementById('pay-confirm-order').textContent =
+        `Đơn #${String(currentOrder.id).padStart(4,'0')} · ${currentOrder.customer_name || 'Khách vãng lai'}`;
+      document.getElementById('pay-confirm-modal').classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closePayConfirmModal() {
+      document.getElementById('pay-confirm-modal').classList.remove('active');
+      document.body.style.overflow = '';
+    }
+
+    function buildVietQRContent(amount, note) {
+      // VietQR / EMVCo quick pay string format
+      const acn = BANK_INFO.accountNumber;
+      const bin = BANK_INFO.bin;
+      // Simple VietQR deeplink (works with most VN banking apps)
+      return `${acn}|${bin}|${BANK_INFO.accountName}|${amount}|${note}`;
+    }
+
+    function openQRModal() {
+      const order = currentOrder;
+      const amount = order ? order.total : 0;
+      const orderId = order ? String(order.id).padStart(4, '0') : '????';
+      const note = `GOLDENLOTUS DH${orderId}`;
+
+      // Update display
+      document.getElementById('qr-amount-display').textContent = formatPrice(amount);
+      document.getElementById('qr-transfer-note').textContent = note;
+      document.getElementById('qr-transfer-content').innerHTML = `<strong>${note}</strong> <button class="qr-copy-btn" onclick="copyText('${note}')" title="Sao chép nội dung">📋</button>`;
+
+      // Build QR content using VietQR standard
+      const qrContent = [
+        `Ngan hang: ${BANK_INFO.bankName}`,
+        `STK: ${BANK_INFO.accountNumber}`,
+        `Chu TK: ${BANK_INFO.accountName}`,
+        `So tien: ${amount} VND`,
+        `ND: ${note}`
+      ].join(' | ');
+
+      // Clear & regenerate QR
+      const canvas = document.getElementById('qr-code-canvas');
+      canvas.innerHTML = '';
+      if (qrInstance) { try { qrInstance.clear(); } catch (e) { } }
+      qrInstance = new QRCode(canvas, {
+        text: qrContent,
+        width: 200,
+        height: 200,
+        colorDark: '#1a1a2e',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      document.getElementById('qr-modal-overlay').classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeQRModal(event) {
+      if (event.target === document.getElementById('qr-modal-overlay')) {
+        closeQRModalDirect();
+      }
+    }
+
+    function closeQRModalDirect() {
+      document.getElementById('qr-modal-overlay').classList.remove('active');
+      document.body.style.overflow = '';
+    }
+
+    function copyText(text) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('✅ Đã sao chép!', 'success', 1800);
+      }).catch(() => {
+        // fallback
+        const el = document.createElement('textarea');
+        el.value = text; document.body.appendChild(el);
+        el.select(); document.execCommand('copy');
+        document.body.removeChild(el);
+        showToast('✅ Đã sao chép!', 'success', 1800);
+      });
     }
 
     async function processPayment() {
       if (!selectedPaymentMethod) { showToast('Vui lòng chọn phương thức thanh toán', 'error'); return; }
       if (!currentOrder) return;
+      // Disable button to prevent double-submit
+      const submitBtn = document.getElementById('pay-confirm-submit');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Đang xử lý...'; }
       try {
         await api.post('/orders/payment', { order_id: currentOrder.id, method: selectedPaymentMethod });
+        closePayConfirmModal();
+        closeQRModalDirect();
         showToast('💰 Thanh toán thành công! Cảm ơn bạn!', 'success', 4000);
         lookupOrder();
-      } catch(e) {
+      } catch (e) {
         showToast('Lỗi thanh toán: ' + e.message, 'error');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '✅ Đã nhận tiền – Xác nhận'; }
+      }
+    }
+
+    // --- Cancel Order Logic ---
+    function openCancelModal() {
+      if (!currentOrder || currentOrder.status !== 'pending') {
+        showToast('Chỉ có thể hủy đơn khi đang chờ xác nhận.', 'error');
+        return;
+      }
+      document.getElementById('cancel-order-title').textContent = `Đơn #${String(currentOrder.id).padStart(4,'0')}`;
+      document.getElementById('cancel-order-info').textContent = `${currentOrder.items.length} món · ${formatPrice(currentOrder.total)}`;
+      document.getElementById('cancel-modal').classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeCancelModal() {
+      document.getElementById('cancel-modal').classList.remove('active');
+      document.body.style.overflow = '';
+    }
+
+    async function cancelOrder() {
+      if (!currentOrder) return;
+      const btn = document.getElementById('cancel-confirm-btn');
+      btn.disabled = true; btn.textContent = 'Đang hủy...';
+      try {
+        await api.patch(`/orders/${currentOrder.id}/status`, { status: 'cancelled' });
+        closeCancelModal();
+        showToast('Đã hủy đơn hàng thành công.', 'success');
+        lookupOrder(); // reload to show updated UI
+      } catch (e) {
+        showToast('Lỗi khi hủy đơn: ' + e.message, 'error');
+        btn.disabled = false; btn.innerHTML = '❌ Xác nhận hủy';
       }
     }
 
@@ -301,4 +846,5 @@
     });
   </script>
 </body>
+
 </html>

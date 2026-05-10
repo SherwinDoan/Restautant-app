@@ -92,3 +92,33 @@ def get_popular_items(db: Session = Depends(get_db)):
         }
         for item in items
     ]
+
+
+@router.get("/payment-breakdown")
+def get_payment_breakdown(db: Session = Depends(get_db)):
+    """Revenue breakdown by payment method — today and this month"""
+    today = date.today().isoformat()
+    month_start = date.today().replace(day=1).isoformat()
+
+    from models import PaymentMethod
+    methods = [PaymentMethod.cash, PaymentMethod.card, PaymentMethod.transfer]
+    method_labels = {PaymentMethod.cash: "cash", PaymentMethod.card: "card", PaymentMethod.transfer: "transfer"}
+
+    result = []
+    for method in methods:
+        payments_today = db.query(Payment).join(Order, Payment.order_id == Order.id).filter(
+            Payment.method == method,
+            func.date(Order.created_at) == today
+        ).all()
+        payments_month = db.query(Payment).join(Order, Payment.order_id == Order.id).filter(
+            Payment.method == method,
+            func.date(Order.created_at) >= month_start
+        ).all()
+        result.append({
+            "method": method_labels[method],
+            "today_count": len(payments_today),
+            "today_revenue": sum(p.amount for p in payments_today),
+            "month_count": len(payments_month),
+            "month_revenue": sum(p.amount for p in payments_month),
+        })
+    return result

@@ -23,8 +23,10 @@ async function apiCall(method, path, body = null) {
   if (body) options.body = JSON.stringify(body);
   const res = await fetch(`${API_BASE}${path}`, options);
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.detail || `Lỗi ${res.status}`);
+    let errData = await res.json().catch(() => ({}));
+    let errMsg = errData.detail;
+    if (typeof errMsg === 'object') errMsg = JSON.stringify(errMsg);
+    throw new Error(errMsg || `Lỗi ${res.status}`);
   }
   return res.json();
 }
@@ -34,7 +36,7 @@ const api = {
   post: (path, body) => apiCall('POST', path, body),
   put: (path, body) => apiCall('PUT', path, body),
   patch: (path, body) => apiCall('PATCH', path, body),
-  delete: (path) => apiCall('DELETE', path),
+  delete: (path, body = null) => apiCall('DELETE', path, body),
 };
 
 // ─── Toast notifications ──────────────────────────────────────────

@@ -17,11 +17,17 @@ SYSTEM_PROMPT = """Bạn là **Aria** — trợ lý AI thông minh của nhà h�
 - Tư vấn và gợi ý món ăn phù hợp với sở thích, khẩu vị và ngân sách
 - Hỗ trợ đặt bàn, nhận đơn gọi món và tra cứu trạng thái đơn hàng
 - Trả lời câu hỏi về thực đơn, giá cả, nguyên liệu
+- Tra cứu thông tin thẻ thành viên: điểm tích lũy, hạng thành viên, lịch sử giao dịch
+- Giới thiệu các phần thưởng có thể đổi điểm trong chương trình khách hàng thân thiết
 
-Phong cách: Thân thiện, vui vẻ, chuyên nghiệp. Sử dụng tiếng Việt tự nhiên.
+Hạng thành viên: 🥉 Đồng (0 điểm) → 🥈 Bạc (500 điểm) → 🥇 Vàng (2000 điểm) → 💎 VIP (5000 điểm)
+Tích điểm: mỗi 10.000đ chi tiêu = 1 điểm
+
+Phong cách: Thân thiện, vui vᮣ, chuyên nghiệp. Sử dụng tiếng Việt tự nhiên.
 Khi cần thông tin để đặt bàn hoặc tạo đơn, hỏi từng bước một.
 Luôn xác nhận trước khi đặt bàn hoặc tạo đơn hàng.
-Định dạng giá: "150.000đ" hoặc "150k"."""
+Định dạng giá: "150.000đ" hoặc "150k".
+Khi tra cứu thẻ thành viên, yêu cầu số điện thoại nếu khách chưa cung cấp."""
 
 # ─── Tool definitions (function calling) ─────────────────────────────────────
 TOOL_DECLARATIONS = {
@@ -110,6 +116,27 @@ TOOL_DECLARATIONS = {
                 },
                 "required": ["table_id", "items"]
             }
+        },
+        {
+            "name": "get_loyalty_info",
+            "description": "Tra cứu thông tin thẻ thành viên của khách hàng: số điểm hiện có, hạng thành viên, lịch sử tích/đổi điểm, và cần bao nhiêu điểm để lên hạng tiếp theo",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "phone": {"type": "string", "description": "Số điện thoại của khách hàng"}
+                },
+                "required": ["phone"]
+            }
+        },
+        {
+            "name": "get_loyalty_rewards",
+            "description": "Xem danh sách phần thưởng có thể đổi điểm trong chương trình khách hàng thân thiết",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "tier": {"type": "string", "description": "Hạng thành viên của khách (bronze/silver/gold/vip) — tùy chọn, để lọc phần thưởng phù hợp"}
+                }
+            }
         }
     ]
 }
@@ -133,6 +160,10 @@ def call_tool(tool_name: str, tool_args: dict, db: Session) -> str:
             result = tools.get_order_status(db, **tool_args)
         elif tool_name == "create_order":
             result = tools.create_order(db, **tool_args)
+        elif tool_name == "get_loyalty_info":
+            result = tools.get_loyalty_info(db, **tool_args)
+        elif tool_name == "get_loyalty_rewards":
+            result = tools.get_loyalty_rewards(db, **tool_args)
         else:
             result = {"error": f"Unknown tool: {tool_name}"}
         return json.dumps(result, ensure_ascii=False)

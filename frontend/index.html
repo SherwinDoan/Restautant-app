@@ -682,6 +682,32 @@
     }
     checkAvailability();
     setInterval(checkAvailability, 30000); // refresh mỗi 30 giây
+
+    // ─── Tự động tải thông tin từ Đặt Bàn (nếu có) ─────────────────
+    window.addEventListener('DOMContentLoaded', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const resName = urlParams.get('res_name');
+      if (resName) {
+        document.getElementById('order-name-dinein').value = resName;
+        document.getElementById('order-name-online').value = resName;
+        
+        const resPhone = urlParams.get('res_phone');
+        if (resPhone) document.getElementById('order-phone').value = resPhone;
+        
+        const resTable = urlParams.get('res_table');
+        if (resTable && resTable !== 'null') document.getElementById('order-table').value = resTable;
+        
+        const resNote = urlParams.get('res_note');
+        if (resNote) document.getElementById('order-note').value = resNote;
+        
+        // Mở form để người dùng thấy thông tin đã được điền, đồng thời nhắc chọn món
+        openOrderModal();
+        showToast('✅ Đã tải thông tin từ đặt bàn. Vui lòng chọn món để tạo đơn!', 'success', 5000);
+        
+        // Clean up URL so it doesn't stay there if they refresh
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    });
   </script>
 </body>
 </html>

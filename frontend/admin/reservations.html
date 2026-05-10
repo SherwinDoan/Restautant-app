@@ -26,6 +26,10 @@
       <li><button class="btn btn-outline btn-sm" onclick="adminLogout()">Dang xuat</button></li>
     </ul>
   </nav>
+  <!-- New reservation floating banner -->
+  <div id="new-res-banner" onclick="goToPendingReservations()" style="display:none;position:fixed;top:80px;left:0;right:0;z-index:9999;padding:14px 24px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:#fff;text-align:center;font-size:1.1rem;font-weight:700;box-shadow:0 4px 24px rgba(255,107,107,0.5);cursor:pointer;animation:bannerPulse 0.6s ease-out">
+    🔔 Có <span id="banner-count">0</span> đặt bàn mới đang chờ xác nhận! Nhấn để xem ngay
+  </div>
   <div class="admin-layout">
     <aside class="admin-sidebar">
     </aside>
@@ -58,6 +62,34 @@
   <script src="../js/auth.js"></script>
   <script>
     requireAdminAuth();
+    
+    let knownResIds = new Set();
+    let isFirstLoad = true;
+
+    // Âm thanh thông báo
+    function playNewOrderSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [0, 150, 300].forEach(delay => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.frequency.value = 880;
+          osc.type = 'sine';
+          gain.gain.setValueAtTime(0.3, ctx.currentTime + delay/1000);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay/1000 + 0.25);
+          osc.start(ctx.currentTime + delay/1000);
+          osc.stop(ctx.currentTime + delay/1000 + 0.25);
+        });
+      } catch(e) { /* AudioContext blocked */ }
+    }
+
+    function goToPendingReservations() {
+      document.getElementById('status-filter').value = 'pending';
+      document.getElementById('new-res-banner').style.display = 'none';
+      loadReservations();
+    }
+
     document.getElementById('date-filter').value = new Date().toISOString().split('T')[0];
     async function loadReservations() {
       const status = document.getElementById('status-filter').value;
@@ -67,9 +99,11 @@
       if (date) url += 'date='+date;
       try {
         const res = await api.get(url);
-        document.getElementById('res-tbody').innerHTML = res.length ? res.map(r=>`
-          <tr>
-            <td><strong>#${String(r.id).padStart(4,'0')}</strong></td>
+        document.getElementById('res-tbody').innerHTML = res.length ? res.map(r=> {
+          const isNew = !knownResIds.has(r.id) && !isFirstLoad && r.status === 'pending';
+          return `
+          <tr class="${isNew ? 'row-new-order' : ''}">
+            <td><strong>#${String(r.id).padStart(4,'0')}</strong>${isNew ? ' <span style="color:#ff6b6b;font-size:.7rem;font-weight:700;background:rgba(255,107,107,0.15);padding:2px 6px;border-radius:4px">MỚI</span>' : ''}</td>
             <td style="font-weight:600">${r.customer_name}</td>
             <td><a href="tel:${r.customer_phone}" style="color:var(--gold)">${r.customer_phone}</a></td>
             <td>${r.date} ${r.time}</td>
@@ -81,10 +115,12 @@
               <div style="display:flex;gap:6px">
                 ${r.status==='pending'?`<button class="btn btn-success btn-sm" onclick="updateRes(${r.id},'confirmed')">Xac nhan</button>`:''}
                 ${['pending','confirmed'].includes(r.status)?`<button class="btn btn-danger btn-sm" onclick="updateRes(${r.id},'cancelled')">Huy</button>`:''}
-                ${r.status==='confirmed'?`<button class="btn btn-gold btn-sm" onclick="updateRes(${r.id},'completed')">Hoan thanh</button>`:''}
+                ${r.status==='confirmed'?`<button class="btn btn-gold btn-sm" onclick="updateRes(${r.id},'completed')">Hoan thanh</button>
+                <button class="btn btn-outline btn-sm" style="color:var(--gold);border-color:var(--gold)" onclick="createOrderFromRes(${r.id}, '${r.customer_name}', '${r.customer_phone}', '${r.table_id || ''}', '${r.guests}')">Tạo đơn</button>`:''}
               </div>
             </td>
-          </tr>`).join('')
+          </tr>`;
+        }).join('')
           : `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">&#128197;</div><p>Khong co dat ban</p></div></td></tr>`;
       } catch(e) {
         document.getElementById('res-tbody').innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--accent-red);padding:30px">Khong the tai du lieu</td></tr>`;
@@ -97,8 +133,43 @@
         loadReservations();
       } catch(e) { showToast('Loi: '+e.message,'error'); }
     }
+    
+    function createOrderFromRes(id, name, phone, tableId, guests) {
+      const note = `[Đặt bàn #${id}] ${guests} khách`;
+      const url = `../index.html?res_name=${encodeURIComponent(name)}&res_phone=${encodeURIComponent(phone)}&res_table=${encodeURIComponent(tableId)}&res_note=${encodeURIComponent(note)}`;
+      window.location.href = url;
+    }
+
+    async function pollNewReservations() {
+      try {
+        // Chỉ quét đơn chờ xác nhận của TẤT CẢ các ngày để không bỏ lót
+        const pending = await api.get('/reservations?status=pending');
+        const newOnes = pending.filter(r => !knownResIds.has(r.id));
+        
+        if (!isFirstLoad && newOnes.length > 0) {
+          playNewOrderSound();
+          const banner = document.getElementById('new-res-banner');
+          const count = newOnes.length;
+          document.getElementById('banner-count').textContent = count;
+          banner.style.display = 'block';
+          document.title = `(⚠️${count} đặt bàn mới) Quan Ly Dat Ban`;
+          showToast(`🔔 Có ${count} đặt bàn mới đang chờ xác nhận!`, 'error', 5000);
+          setTimeout(() => { banner.style.display = 'none'; }, 10000);
+        }
+        
+        pending.forEach(r => knownResIds.add(r.id));
+        isFirstLoad = false;
+        
+        const currentStatus = document.getElementById('status-filter').value;
+        if (currentStatus === '' || currentStatus === 'pending') {
+          loadReservations();
+        }
+      } catch(e) {}
+    }
+
     loadReservations();
-    setInterval(loadReservations, 30000);
+    pollNewReservations();
+    setInterval(pollNewReservations, 10000); // Check every 10s
   </script>
 </body>
 </html>

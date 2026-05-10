@@ -7,6 +7,7 @@
   <title>Cổng Nhân Viên – Golden Lotus</title>
   <meta name="description" content="Xem lịch ca, chấm công, đăng ký ca và xin nghỉ phép.">
   <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     body {
       background: var(--bg-primary);
@@ -385,6 +386,84 @@
       text-transform: uppercase;
       margin-top: 2px;
     }
+
+    /* ── Orders Tab ── */
+    .order-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 12px;
+      transition: border-color 0.2s;
+    }
+    .order-card:hover { border-color: var(--border-hover); }
+    .order-card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .order-card-id { font-size: 1.05rem; font-weight: 800; }
+    .order-item-row-sm {
+      display: flex; justify-content: space-between;
+      padding: 5px 0; font-size: 0.82rem;
+      border-bottom: 1px dashed rgba(255,255,255,0.05);
+    }
+    .order-item-row-sm:last-child { border: none; }
+    .pay-method-btn {
+      flex: 1; min-width: 90px; padding: 12px 8px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border-glass);
+      color: var(--text-primary);
+      cursor: pointer; text-align: center;
+      font-size: 0.82rem; font-weight: 600;
+      transition: all 0.2s;
+    }
+    .pay-method-btn:hover, .pay-method-btn.selected {
+      border-color: var(--gold);
+      background: rgba(240,168,48,0.12);
+      color: var(--gold);
+    }
+    .pay-method-btn .pm-icon { font-size: 1.3rem; display: block; margin-bottom: 4px; }
+    /* QR Modal */
+    .qr-modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.85); backdrop-filter: blur(16px);
+      z-index: 3000; display: flex; align-items: center; justify-content: center;
+      padding: 20px; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+    }
+    .qr-modal-overlay.active { opacity: 1; pointer-events: all; }
+    .qr-modal-box {
+      background: linear-gradient(145deg,rgba(18,18,28,.98),rgba(26,22,14,.98));
+      border: 1px solid rgba(240,168,48,0.3); border-radius: 24px;
+      padding: 32px; max-width: 380px; width: 100%; text-align: center;
+      box-shadow: 0 24px 80px rgba(0,0,0,.7);
+      transform: scale(0.9) translateY(20px); transition: transform 0.3s;
+    }
+    .qr-modal-overlay.active .qr-modal-box { transform: scale(1) translateY(0); }
+    .qr-canvas-wrap {
+      display: inline-block; padding: 14px; background: #fff;
+      border-radius: 14px; margin-bottom: 20px;
+      box-shadow: 0 6px 24px rgba(240,168,48,0.2);
+    }
+    .qr-info-block {
+      background: rgba(240,168,48,0.06); border: 1px solid rgba(240,168,48,0.2);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; text-align: left;
+    }
+    .qr-info-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 0.82rem;
+    }
+    .qr-info-row:last-child { border: none; }
+    .qr-lbl { color: var(--text-muted); font-size: .75rem; }
+    .qr-val { font-weight: 700; }
+    .qr-val.gold { color: var(--gold); font-size: .95rem; }
+    .qr-copy-btn {
+      background: none; border: none; color: var(--gold); cursor: pointer;
+      font-size: 0.72rem; padding: 2px 7px; border-radius: 5px;
+    }
+    .qr-copy-btn:hover { background: rgba(240,168,48,.15); }
   </style>
 </head>
 
@@ -427,6 +506,7 @@
           <button class="tab-btn" onclick="switchTab('register', this)">✏️ Đăng Ký Ca</button>
           <button class="tab-btn" onclick="switchTab('requests', this)">📋 Yêu Cầu</button>
           <button class="tab-btn" onclick="switchTab('history', this)">📊 Lịch Sử</button>
+          <button class="tab-btn" onclick="switchTab('orders', this)">🧾 Đơn Hàng</button>
           <button class="tab-btn" id="kds-btn" style="display:none;background:rgba(255,107,107,0.1);border-color:#ff6b6b;color:#ff6b6b" onclick="goToKDS()">👨‍🍳 Màn Hình Bếp</button>
         </div>
 
@@ -534,7 +614,58 @@
             </table>
           </div>
         </div>
+        <!-- ─── Tab: Đơn Hàng ─── -->
+        <div id="tab-orders" class="tab-pane">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+            <h3>🧾 Đơn Hàng Tại Bàn</h3>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <select class="form-control" id="orders-status-filter" style="width:auto;padding:8px 14px" onchange="loadStaffOrders()">
+                <option value="">Tất cả trạng thái</option>
+                <option value="pending">⏳ Chờ xác nhận</option>
+                <option value="confirmed">✅ Đã xác nhận</option>
+                <option value="preparing">👨‍🍳 Đang chế biến</option>
+                <option value="served">🍽️ Đã phục vụ</option>
+              </select>
+              <button class="btn btn-outline btn-sm" onclick="loadStaffOrders()">🔄 Làm mới</button>
+            </div>
+          </div>
+          <div id="staff-orders-list">
+            <div style="text-align:center;padding:30px;color:var(--text-muted)">Đang tải...</div>
+          </div>
+        </div>
+
       </div><!-- /staff-portal -->
+    </div>
+  </div>
+
+  <!-- ── QR Payment Modal (Staff) ── -->
+  <div class="qr-modal-overlay" id="staff-qr-overlay" onclick="if(event.target===this)closeStaffQR()">
+    <div class="qr-modal-box">
+      <div style="margin-bottom:20px">
+        <h3 style="font-size:1.1rem;font-weight:700;background:linear-gradient(135deg,#f0a830,#ffd700);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:4px">📲 Chuyển Khoản Ngân Hàng</h3>
+        <p style="font-size:.8rem;color:var(--text-muted)">Khách quét mã QR hoặc nhập STK để chuyển khoản</p>
+      </div>
+      <div class="qr-canvas-wrap"><div id="staff-qr-canvas"></div></div>
+      <div class="qr-info-block">
+        <div class="qr-info-row"><span class="qr-lbl">Ngân hàng</span><span class="qr-val">🏦 Vietcombank (VCB)</span></div>
+        <div class="qr-info-row">
+          <span class="qr-lbl">Số tài khoản</span>
+          <span class="qr-val gold">1234567890 <button class="qr-copy-btn" onclick="staffCopyText('1234567890')">📋</button></span>
+        </div>
+        <div class="qr-info-row"><span class="qr-lbl">Chủ TK</span><span class="qr-val">DOAN DAC TRUNG</span></div>
+        <div class="qr-info-row">
+          <span class="qr-lbl">Nội dung CK</span>
+          <span class="qr-val" id="staff-qr-note">—</span>
+        </div>
+        <div class="qr-info-row"><span class="qr-lbl">Số tiền</span><span class="qr-val gold" id="staff-qr-amount">—</span></div>
+      </div>
+      <div style="font-size:.76rem;color:var(--text-muted);background:rgba(255,255,255,.04);border-radius:10px;padding:10px 14px;margin-bottom:16px;line-height:1.5">
+        ⚠️ Điền đúng <strong>nội dung chuyển khoản</strong> để nhà hàng xác nhận nhanh nhất.
+      </div>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-outline" style="flex:1" onclick="closeStaffQR()">Đóng</button>
+        <button class="btn btn-gold" style="flex:2" onclick="confirmStaffPayment('transfer')">✅ Đã nhận tiền – Xác nhận</button>
+      </div>
     </div>
   </div>
 
@@ -696,6 +827,7 @@
       else if (name === 'register') { loadRegisterTab(); loadMyRegisterRequests(); }
       else if (name === 'requests') loadMyRequests();
       else if (name === 'history') loadAttendance();
+      else if (name === 'orders') loadStaffOrders();
     }
 
     // ─── Chấm Công ────────────────────────────────────────────────
@@ -967,6 +1099,145 @@
             </tr>`).join('')
           : `<tr><td colspan="5" style="text-align:center;padding:30px;color:var(--text-muted)">Chưa có dữ liệu chấm công tháng này</td></tr>`;
       } catch (e) { console.error(e); }
+    }
+
+    // ─── Tab: Đơn Hàng ────────────────────────────────────────────
+    const STAFF_STATUS_LABELS = {
+      pending: '⏳ Chờ xác nhận',
+      confirmed: '✅ Đã xác nhận',
+      preparing: '👨‍🍳 Đang chế biến',
+      served: '🍽️ Đã phục vụ',
+      paid: '💰 Đã thanh toán',
+      cancelled: '❌ Đã hủy'
+    };
+    const STAFF_STATUS_COLOR = {
+      pending: '#f0a830',
+      confirmed: '#51cf66',
+      preparing: '#74c0fc',
+      served: '#a9e34b',
+      paid: '#69db7c',
+      cancelled: '#ff6b6b'
+    };
+
+    let staffPayingOrderId = null;
+    let staffPayingOrderTotal = 0;
+    let staffQRInstance = null;
+    let staffSelectedPayMethod = null;
+
+    async function loadStaffOrders() {
+      const statusVal = document.getElementById('orders-status-filter')?.value || '';
+      const url = '/orders' + (statusVal ? '?status=' + statusVal : '');
+      const listEl = document.getElementById('staff-orders-list');
+      listEl.innerHTML = '<div style="text-align:center;padding:30px;color:var(--text-muted)"><div class="spinner" style="margin:0 auto 12px"></div>Đang tải...</div>';
+      try {
+        const orders = await api.get(url);
+        // Sort: served first (need payment), then others
+        orders.sort((a, b) => {
+          const pri = { served: 0, preparing: 1, confirmed: 2, pending: 3, paid: 4, cancelled: 5 };
+          return (pri[a.status] ?? 9) - (pri[b.status] ?? 9);
+        });
+        if (!orders.length) {
+          listEl.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted)"><div style="font-size:2.5rem;margin-bottom:12px">🧾</div><p>Không có đơn hàng nào</p></div>';
+          return;
+        }
+        listEl.innerHTML = orders.map(o => {
+          const color = STAFF_STATUS_COLOR[o.status] || 'var(--text-muted)';
+          const canPay = o.status === 'served' && !o.payment;
+          const isOnline = o.note && o.note.includes('[Online/Giao hàng]');
+          return `
+          <div class="order-card" style="border-left: 3px solid ${color}">
+            <div class="order-card-header">
+              <div>
+                <span class="order-card-id">#${String(o.id).padStart(4,'0')}</span>
+                <span style="font-size:.75rem;color:var(--text-muted);margin-left:8px">${isOnline ? '🌐 Online' : (o.table_id ? '🪑 Bàn ' + o.table_id : '—')}</span>
+              </div>
+              <span class="status-badge" style="background:${color}22;color:${color};border:1px solid ${color}44">${STAFF_STATUS_LABELS[o.status] || o.status}</span>
+            </div>
+            <div style="font-size:.82rem;color:var(--text-muted);margin-bottom:10px">
+              👤 ${o.customer_name || 'Khách vãng lai'}${o.customer_phone ? ' · 📞 ' + o.customer_phone : ''}
+              &nbsp;·&nbsp; 🕐 ${formatDate(o.created_at)}
+            </div>
+            <div>
+              ${(o.items || []).map(item => `
+                <div class="order-item-row-sm">
+                  <span>${item.menu_item?.name || 'Món ăn'} <span style="color:var(--text-muted)">×${item.quantity}</span></span>
+                  <span style="color:var(--gold)">${formatPrice(item.price * item.quantity)}</span>
+                </div>`).join('')}
+              <div style="display:flex;justify-content:space-between;padding:8px 0 0;font-weight:700;font-size:.9rem">
+                <span>Tổng cộng</span>
+                <span style="color:var(--gold)">${formatPrice(o.total)}</span>
+              </div>
+            </div>
+            ${canPay ? `
+            <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.07)">
+              <div style="font-size:.78rem;color:var(--text-muted);margin-bottom:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">💳 Hỗ trợ thanh toán</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="pay-method-btn" onclick="doStaffPay(${o.id},${o.total},'cash',this)">
+                  <span class="pm-icon">💵</span>Tiền mặt
+                </button>
+                <button class="pay-method-btn" onclick="doStaffPay(${o.id},${o.total},'card',this)">
+                  <span class="pm-icon">💳</span>Thẻ
+                </button>
+                <button class="pay-method-btn" onclick="openStaffQR(${o.id},${o.total})">
+                  <span class="pm-icon">📲</span>Chuyển khoản
+                </button>
+              </div>
+            </div>` : ''}
+          </div>`;
+        }).join('');
+      } catch (e) {
+        listEl.innerHTML = '<div style="text-align:center;padding:30px;color:var(--accent-red)">Không thể tải dữ liệu đơn hàng</div>';
+      }
+    }
+
+    async function doStaffPay(orderId, total, method, btn) {
+      if (!confirm(`Xác nhận thanh toán ${formatPrice(total)} bằng ${method === 'cash' ? 'tiền mặt' : 'thẻ'}?`)) return;
+      try {
+        await api.post('/orders/payment', { order_id: orderId, method });
+        showToast('💰 Thanh toán thành công!', 'success', 3000);
+        loadStaffOrders();
+      } catch (e) {
+        showToast('Lỗi thanh toán: ' + e.message, 'error');
+      }
+    }
+
+    function openStaffQR(orderId, total) {
+      staffPayingOrderId = orderId;
+      staffPayingOrderTotal = total;
+      const orderId4 = String(orderId).padStart(4, '0');
+      const note = `GOLDENLOTUS DH${orderId4}`;
+      document.getElementById('staff-qr-amount').textContent = formatPrice(total);
+      document.getElementById('staff-qr-note').innerHTML = `<strong>${note}</strong> <button class="qr-copy-btn" onclick="staffCopyText('${note}')">📋</button>`;
+      // Generate QR
+      const canvas = document.getElementById('staff-qr-canvas');
+      canvas.innerHTML = '';
+      if (staffQRInstance) { try { staffQRInstance.clear(); } catch(e) {} }
+      const qrContent = `Ngan hang: Vietcombank | STK: 1234567890 | Chu TK: DOAN DAC TRUNG | So tien: ${total} VND | ND: ${note}`;
+      staffQRInstance = new QRCode(canvas, { text: qrContent, width: 180, height: 180, colorDark: '#1a1a2e', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+      document.getElementById('staff-qr-overlay').classList.add('active');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeStaffQR() {
+      document.getElementById('staff-qr-overlay').classList.remove('active');
+      document.body.style.overflow = '';
+    }
+
+    async function confirmStaffPayment(method) {
+      if (!staffPayingOrderId) return;
+      try {
+        await api.post('/orders/payment', { order_id: staffPayingOrderId, method: 'transfer' });
+        showToast('💰 Xác nhận thanh toán chuyển khoản thành công!', 'success', 3000);
+        closeStaffQR();
+        loadStaffOrders();
+      } catch (e) {
+        showToast('Lỗi: ' + e.message, 'error');
+      }
+    }
+
+    function staffCopyText(text) {
+      navigator.clipboard.writeText(text).then(() => showToast('✅ Đã sao chép!', 'success', 1500))
+        .catch(() => { const el = document.createElement('textarea'); el.value = text; document.body.appendChild(el); el.select(); document.execCommand('copy'); document.body.removeChild(el); showToast('✅ Đã sao chép!', 'success', 1500); });
     }
 
     // ─── Init ─────────────────────────────────────────────────────

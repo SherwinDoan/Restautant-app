@@ -177,3 +177,30 @@ def create_payment(data: PaymentCreate, db: Session = Depends(get_db)):
     _award_points(order, db)
 
     return payment
+
+
+# ─── Bulk Cleanup ─────────────────────────────────────────────────────────────
+
+from pydantic import BaseModel as _BM
+from typing import List as _List
+
+class CleanupRequest(_BM):
+    statuses: _List[str] = ["paid", "cancelled"]
+
+@router.post("/cleanup")
+def cleanup_orders(data: CleanupRequest, db: Session = Depends(get_db)):
+    """Xóa hàng loạt đơn hàng đã hoàn tất (paid / cancelled / served).
+    Lịch sử giao dịch kho vẫn được giữ nguyên."""
+    allowed = {"paid", "cancelled", "served"}
+    target = [s for s in data.statuses if s in allowed]
+    if not target:
+        raise HTTPException(status_code=400, detail="Chỉ có thể xóa đơn ở trạng thái: paid, cancelled, served")
+
+    orders_to_delete = db.query(Order).filter(Order.status.in_(target)).all()
+    count = len(orders_to_delete)
+    for order in orders_to_delete:
+        if order.payment:
+            db.delete(order.payment)
+        db.delete(order)
+    db.commit()
+    return {"deleted": count, "message": f"Đã xóa {count} đơn hàng ({', '.join(target)})"}

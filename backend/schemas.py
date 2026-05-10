@@ -131,6 +131,7 @@ class OrderOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     items: List[OrderItemOut] = []
+    payment: Optional['PaymentOut'] = None
     class Config:
         from_attributes = True
 

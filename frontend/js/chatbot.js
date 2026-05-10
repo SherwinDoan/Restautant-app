@@ -16,7 +16,7 @@ function initChatbot() {
     chatIsOpen = !chatIsOpen;
     window_.classList.toggle('open', chatIsOpen);
     if (chatIsOpen && messages.children.length === 0) {
-      addBotMessage('Xin chào! Tôi là **Aria** 👋, trợ lý AI của nhà hàng. Tôi có thể giúp bạn:\n- 🍽️ Xem và tư vấn thực đơn\n- 📅 Đặt bàn\n- 🔍 Tra cứu đơn hàng\n\nBạn cần hỗ trợ gì ạ?');
+      addBotMessage(`Xin chào! Tôi là **Aria** 👋, trợ lý AI của nhà hàng Golden Lotus. Tôi có thể giúp bạn:\n- 🍽️ Xem và tư vấn thực đơn\n- 📅 Đặt bàn\n- 🔍 Tra cứu trạng thái đơn hàng\n- 💎 Kiểm tra điểm & hạng thẻ thành viên\n- 🎁 Xem phần thưởng có thể đổi điểm\n\nBạn cần hỗ trợ gì ạ?`);
     }
   });
 

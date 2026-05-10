@@ -191,8 +191,16 @@ function renderCustomerAuthButton(containerId = 'customer-auth-btn') {
   }
 
   if (activeRole) {
+    let portalBtn = '';
+    if (adminToken) {
+      portalBtn = `<a href="admin/index.html" class="btn btn-gold btn-sm" style="margin-right:8px">🛠️ Quản trị</a>`;
+    } else if (staff) {
+      portalBtn = `<a href="staff.html" class="btn btn-gold btn-sm" style="margin-right:8px">👨‍🍳 Cổng NV</a>`;
+    }
+
     container.innerHTML = `
       <div style="display:flex;align-items:center;gap:10px">
+        ${portalBtn}
         <span style="font-size:0.875rem;color:var(--gold)">👤 ${activeName} (${activeRole})</span>
         <button class="btn btn-outline btn-sm" onclick="${logoutFn}">🔓 Đăng xuất</button>
       </div>`;

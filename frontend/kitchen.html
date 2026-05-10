@@ -404,6 +404,48 @@
       padding: 60px 20px;
       color: var(--text-muted);
     }
+
+    /* Daily Summary (Done Tab) */
+    .kds-summary-bar {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 14px;
+      margin-bottom: 4px;
+    }
+    .kds-sum-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px; padding: 14px 16px; text-align: center;
+    }
+    .kds-sum-card .val { font-size: 1.5rem; font-weight: 800; color: var(--gold); }
+    .kds-sum-card .lbl { font-size: 0.72rem; color: var(--text-muted); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .kds-top-dishes {
+      grid-column: 1 / -1;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px; padding: 16px 20px;
+    }
+    .kds-done-refresh {
+      grid-column: 1 / -1;
+      display: flex; justify-content: space-between; align-items: center;
+      color: var(--text-muted); font-size: .85rem; margin-bottom: -4px;
+    }
+    .done-order-card {
+      background: rgba(81,207,102,0.04);
+      border: 1px solid rgba(81,207,102,0.15);
+      border-radius: 12px; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .done-order-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    .done-item-row {
+      display: flex; justify-content: space-between;
+      font-size: 0.85rem; padding: 4px 0;
+      border-bottom: 1px dashed rgba(255,255,255,0.06);
+    }
+    .done-item-row:last-child { border: none; }
   </style>
 </head>
 
@@ -429,14 +471,21 @@
         <div class="kds-stat-label">Đã xong (Hôm nay)</div>
       </div>
       <div style="width: 1px; height: 40px; background: var(--border-glass); margin: 0 10px;"></div>
+      <button id="mute-btn" onclick="toggleMute()" title="Tắt/bật âm thanh" style="background:rgba(255,255,255,0.08);border:1px solid var(--border-glass);border-radius:50%;width:38px;height:38px;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all 0.2s;margin-right:10px;">🔔</button>
       <div class="kds-clock" id="kds-clock">00:00:00</div>
     </div>
   </header>
 
+  <!-- New order alert banner -->
+  <div id="kds-new-order-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;padding:14px 24px;background:linear-gradient(135deg,#e74c3c,#c0392b);color:#fff;text-align:center;font-size:1.1rem;font-weight:700;box-shadow:0 4px 24px rgba(255,107,107,0.5);cursor:pointer;animation:bannerPulse 0.6s ease-out" onclick="dismissNewOrderBanner()">
+    🔔 <span id="kds-new-order-text">Có đơn mới!</span> — Nhấn để tắt
+  </div>
+
   <!-- Filters -->
   <div class="kds-filters" id="kds-filters">
     <button class="filter-btn active" data-filter="all">🍽 Tất cả đơn đang xử lý</button>
-    <button class="filter-btn" data-filter="done">✅ Hoàn thành (Gần đây)</button>
+    <button class="filter-btn" data-filter="done">📊 Tổng kết hôm nay</button>
+    <button style="margin-left:auto;padding:8px 16px;border-radius:50px;background:rgba(255,107,107,0.15);border:1px solid rgba(255,107,107,0.3);color:#ff6b6b;font-size:0.85rem;font-weight:600;cursor:pointer" onclick="cleanupKitchenDone()">🗑️ Dọn đơn đã xong</button>
   </div>
 
   <!-- Main Grid -->
@@ -451,24 +500,110 @@
   <script src="js/auth.js"></script>
   <script>
     // Kitchen access control - only chef and admin can access
-    const staffInfo = getStaffInfo();
+    console.log('[KDS Auth] Checking access...');
+    console.log('[KDS Auth] sessionStorage keys:', Object.keys(sessionStorage));
+    
+    const staffToken = sessionStorage.getItem('staff_token');
     const adminToken = sessionStorage.getItem('admin_token');
-
+    
+    console.log('[KDS Auth] staff_token exists:', !!staffToken);
+    console.log('[KDS Auth] admin_token exists:', !!adminToken);
+    
+    // Get staff info
+    const staffInfo = getStaffInfo();
+    console.log('[KDS Auth] staffInfo:', staffInfo);
+    
     // Check if user is chef or admin
-    const isChef = staffInfo && staffInfo.role === 'chef';
+    const isChef = staffInfo && (staffInfo.role === 'chef' || staffInfo.role === 'manager');
     const isAdmin = adminToken ? true : false;
+    
+    console.log('[KDS Auth] isChef:', isChef);
+    console.log('[KDS Auth] isAdmin:', isAdmin);
 
     if (!isChef && !isAdmin) {
+      console.error('[KDS Auth] Access denied - redirecting to staff.html');
       alert('❌ Bạn không có quyền truy cập trang này!\nChỉ bếp trưởng và quản lý mới có thể xem KDS.');
       window.location.href = 'staff.html';
     }
+    
+    console.log('[KDS Auth] Access granted!');
   </script>
   <script>
+    // ── Toast nhẹ inline ────────────────────────────────────────────────────
+    function showToast(msg, type = 'success') {
+      const t = document.createElement('div');
+      t.textContent = msg;
+      Object.assign(t.style, {
+        position:'fixed', bottom:'24px', right:'24px', zIndex:'9999',
+        padding:'14px 20px', borderRadius:'10px', fontWeight:'700',
+        fontSize:'0.9rem', boxShadow:'0 4px 20px rgba(0,0,0,0.4)',
+        background: type==='success' ? '#51cf66' : type==='error' ? '#ff6b6b' : '#f0a830',
+        color: '#000', transition:'opacity 0.4s'
+      });
+      document.body.appendChild(t);
+      setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 400); }, 2500);
+    }
+
+    // ── localStorage helpers (Đã gỡ bỏ theo yêu cầu) ─────────────────────────
+
     // Constants
-    const REFRESH_INTERVAL = 10000; // 10s
+    const REFRESH_INTERVAL = 5000;  // 5s — phát hiện đơn mới nhanh hơn
+    const ORDER_TIMEOUT_MIN = 30;   // phút — hết hạn tự hủy
     let orders = { active: [], done: [] };
     let currentFilter = 'all';
     let delayedOrders = new Set();
+    let knownOrderIds = new Set(); // Theo dõi đơn đã biết
+    let isFirstKitchenLoad = true; // Lần load đầu không alert
+    let isMuted = false; // Trạng thái tắt tiếng
+
+    // Mute toggle
+    function toggleMute() {
+      isMuted = !isMuted;
+      document.getElementById('mute-btn').textContent = isMuted ? '🔕' : '🔔';
+      document.getElementById('mute-btn').style.background = isMuted
+        ? 'rgba(255,107,107,0.15)' : 'rgba(255,255,255,0.08)';
+      showToast(isMuted ? '🔕 Đã tắt âm thanh' : '🔔 Đã bật âm thanh', 'info');
+    }
+
+    // Âm thanh cảnh báo đơn mới (3 beep, tần số cao hơn admin để phân biệt)
+    function playKitchenAlert(count) {
+      if (isMuted) return;
+      try {
+        if (navigator.vibrate) navigator.vibrate([300, 100, 300, 100, 300]);
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (ctx.state === 'suspended') ctx.resume();
+        const beeps = count > 3 ? 5 : 3; // nhiều đơn → nhiều beep
+        for (let i = 0; i < beeps; i++) {
+          const osc  = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.frequency.value = 1046; // C6 — cao, rõ ở môi trường bếp ồn
+          osc.type = 'square';        // âm hộp, dễ nghe hơn sine
+          const t = ctx.currentTime + i * 0.22;
+          gain.gain.setValueAtTime(0, t);
+          gain.gain.linearRampToValueAtTime(0.35, t + 0.02);
+          gain.gain.setValueAtTime(0.35, t + 0.12);
+          gain.gain.linearRampToValueAtTime(0, t + 0.18);
+          osc.start(t);
+          osc.stop(t + 0.2);
+        }
+      } catch(e) { /* AudioContext blocked trên một số trình duyệt */ }
+    }
+
+    // Banner cảnh báo đơn mới
+    function showNewOrderBanner(count) {
+      const banner = document.getElementById('kds-new-order-banner');
+      const text   = document.getElementById('kds-new-order-text');
+      text.textContent = count === 1 ? 'Có 1 đơn mới!' : `Có ${count} đơn mới!`;
+      banner.style.display = 'block';
+      clearTimeout(window._kitchenBannerTimer);
+      window._kitchenBannerTimer = setTimeout(dismissNewOrderBanner, 5000);
+    }
+
+    function dismissNewOrderBanner() {
+      document.getElementById('kds-new-order-banner').style.display = 'none';
+    }
 
     // Clock
     function updateClock() {
@@ -491,36 +626,129 @@
     // Fetch Orders
     async function fetchOrders() {
       try {
-        // Fetch pending, confirmed, preparing and served orders
+        // Fetch pending, confirmed, preparing, served, and cancelled orders
         // (Typically Kitchen starts working on 'confirmed' or 'preparing')
-        const [pending, confirmed, preparing, served] = await Promise.all([
-          api.get('/orders?status=pending'),
-          api.get('/orders?status=confirmed'),
-          api.get('/orders?status=preparing'),
-          api.get('/orders?status=served')
+        const [pending, confirmed, preparing, served, cancelled] = await Promise.all([
+          api.get('/orders?status=pending').catch(()=>[]),
+          api.get('/orders?status=confirmed').catch(()=>[]),
+          api.get('/orders?status=preparing').catch(()=>[]),
+          api.get('/orders?status=served').catch(()=>[]),
+          api.get('/orders?status=cancelled').catch(()=>[])
         ]);
 
         let allActive = [...pending, ...confirmed, ...preparing];
 
+        // ── Phát hiện đơn mới & đơn bị hủy ───────────────────────────────────
+        if (!isFirstKitchenLoad) {
+          // 1. Đơn mới
+          const newOrders = pending.filter(o => !knownOrderIds.has(o.id));
+          if (newOrders.length > 0) {
+            playKitchenAlert(newOrders.length);
+            showNewOrderBanner(newOrders.length);
+          }
+
+          // 2. Đơn vừa bị hủy (có trong knownOrderIds, nhưng giờ thuộc mảng cancelled)
+          const justCancelled = cancelled.filter(o => knownOrderIds.has(o.id));
+          if (justCancelled.length > 0) {
+            // Cảnh báo lớn cho Bếp!
+            playKitchenAlert(5); // Alert dài
+            justCancelled.forEach(o => {
+              showToast(`⛔ ĐƠN #${String(o.id).padStart(4,'0')} VỪA BỊ HỦY! Bếp dừng làm!`, 'error');
+              knownOrderIds.delete(o.id); // xóa khỏi bộ nhớ để không báo lại
+            });
+          }
+        }
+        
+        // Cập nhật danh sách ID đã biết (chỉ lưu các đơn active)
+        allActive.forEach(o => knownOrderIds.add(o.id));
+        isFirstKitchenLoad = false;
+        // ──────────────────────────────────────────────────────────────────
+
         // Sort active by oldest first
         allActive.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 
-        // Sort served by newest first, limited to recent 20
-        let doneOrders = served.sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 20);
+        // Sort served by newest first, limited to recent 20 for today
+        const today = new Date().toLocaleDateString('vi-VN');
+        const isToday = o => new Date(o.created_at + (o.created_at.endsWith('Z') ? '' : 'Z')).toLocaleDateString('vi-VN') === today;
+        let doneOrders = served.filter(isToday).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+        // Also fetch paid orders for daily summary
+        let paidOrders = [];
+        try {
+          const paid = await api.get('/orders?status=paid');
+          paidOrders = paid.filter(isToday).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+        } catch(e) { /* ignore */ }
 
         orders = {
           active: allActive,
-          done: doneOrders
+          done: doneOrders,
+          donePaid: paidOrders
         };
 
         // Update stats
         document.getElementById('pending-count').textContent = allActive.length;
-        document.getElementById('completed-count').textContent = served.length;
+        document.getElementById('completed-count').textContent = doneOrders.length + paidOrders.length;
 
         renderGrid();
       } catch (err) {
         console.error("Lỗi tải đơn:", err);
       }
+    }
+
+    // Render Done Summary
+    function renderDoneSummary(servedOrders, paidOrders) {
+      const allDone = [...paidOrders, ...servedOrders].sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+      const totalRevenue = paidOrders.reduce((s,o) => s + o.total, 0);
+      const dishCount = {};
+      allDone.forEach(o => o.items?.forEach(item => {
+        const name = item.menu_item?.name || 'Mon an';
+        dishCount[name] = (dishCount[name] || 0) + item.quantity;
+      }));
+      const topDishes = Object.entries(dishCount).sort((a,b) => b[1]-a[1]).slice(0,5);
+      const PAYMENT_ICON = { cash: '💵', card: '💳', transfer: '📲' };
+      const now = new Date().toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'});
+
+      return `
+        <div class="kds-done-refresh">
+          <span>📊 Tổng kết hôm nay — cập nhật lúc ${now}</span>
+          <button onclick="fetchOrders()" style="padding:6px 14px;border-radius:20px;background:rgba(240,168,48,0.12);border:1px solid rgba(240,168,48,0.3);color:var(--gold);font-size:.8rem;font-weight:600;cursor:pointer">🔄 Làm mới</button>
+        </div>
+        <div class="kds-summary-bar">
+          <div class="kds-sum-card"><div class="val">${allDone.length}</div><div class="lbl">Đơn hoàn thành</div></div>
+          <div class="kds-sum-card"><div class="val">${paidOrders.length}</div><div class="lbl">Đã thanh toán</div></div>
+          <div class="kds-sum-card"><div class="val">${servedOrders.length}</div><div class="lbl">Chờ thanh toán</div></div>
+          <div class="kds-sum-card"><div class="val" style="font-size:1.1rem">${totalRevenue > 0 ? (totalRevenue/1000).toFixed(0)+'K' : '—'}</div><div class="lbl">Doanh thu (đã TT)</div></div>
+        </div>
+        ${topDishes.length ? `
+        <div class="kds-top-dishes">
+          <div style="font-size:.78rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px">🏆 Top món bán chạy hôm nay</div>
+          ${topDishes.map(([name,qty],i) => `
+            <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,0.06);font-size:.9rem">
+              <span>${['🥇','🥈','🥉','4️⃣','5️⃣'][i]} ${name}</span>
+              <span style="color:var(--gold);font-weight:700">${qty} phần</span>
+            </div>`).join('')}
+        </div>` : ''}
+        ${allDone.length === 0 ? `<div class="empty-kds"><div style="font-size:2.5rem;margin-bottom:12px">📋</div><p>Chưa có đơn nào hoàn thành hôm nay</p></div>` : allDone.map(o => `
+        <div class="done-order-card">
+          <div class="done-order-header">
+            <div>
+              <strong style="font-size:1rem">#${String(o.id).padStart(4,'0')}</strong>
+              ${o.table_id ? ` <span style="color:var(--text-muted);font-size:.85rem">Bàn ${o.table_id}</span>` : ''}
+              <span style="font-size:.75rem;color:var(--text-muted);margin-left:8px">${new Date(o.created_at+(o.created_at.endsWith('Z')?'':'Z')).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px">
+              ${o.payment ? `<span style="font-size:.8rem">${PAYMENT_ICON[o.payment.method]||''}</span>` : ''}
+              <span style="font-size:.78rem;padding:2px 8px;border-radius:20px;background:${o.status==='paid'?'rgba(81,207,102,0.15)':'rgba(240,168,48,0.15)'};color:${o.status==='paid'?'#51cf66':'var(--gold)'}">${o.status==='paid'?'✅ Đã TT':'🍽 Phục vụ'}</span>
+              <strong style="color:var(--gold);font-size:.9rem">${(o.total/1000).toFixed(0)}K</strong>
+            </div>
+          </div>
+          ${o.items?.map(item => `
+            <div class="done-item-row">
+              <span>${item.menu_item?.name || 'Món ăn'} <span style="color:var(--text-muted)">x${item.quantity}</span></span>
+              <span style="color:var(--text-muted)">${(item.price*item.quantity/1000).toFixed(0)}K</span>
+            </div>`).join('')||''}
+        </div>`).join('')}
+      `;
     }
 
     // Render Grid
@@ -529,13 +757,23 @@
       let displayOrders = currentFilter === 'done' ? orders.done : orders.active;
 
       if (!displayOrders || displayOrders.length === 0) {
-        grid.innerHTML = `
-          <div class="empty-kds">
-            <div style="font-size: 3rem; margin-bottom: 16px;">✨</div>
-            <h2>Không có đơn hàng nào</h2>
-            <p>Tuyệt vời! Bếp đang rảnh rỗi.</p>
-          </div>
-        `;
+        if (currentFilter === 'done') {
+          // Even if served=0, still render summary with paid orders
+          grid.innerHTML = renderDoneSummary(orders.done || [], orders.donePaid || []);
+        } else {
+          grid.innerHTML = `
+            <div class="empty-kds">
+              <div style="font-size: 3rem; margin-bottom: 16px;">✨</div>
+              <h2>Không có đơn hàng nào</h2>
+              <p>Tuyệt vời! Bếp đang rảnh rỗi.</p>
+            </div>
+          `;
+        }
+        return;
+      }
+
+      if (currentFilter === 'done') {
+        grid.innerHTML = renderDoneSummary(orders.done, orders.donePaid || []);
         return;
       }
 
@@ -543,12 +781,21 @@
       let html = '';
 
       displayOrders.forEach(order => {
-        const orderDate = new Date(order.created_at);
-        const waitMinutes = Math.floor((now - orderDate) / 60000);
+        const orderDate = new Date(order.created_at + (order.created_at.endsWith('Z') ? '' : 'Z'));
+        const elapsedMin = (now - orderDate) / 60000;
+        // Countdown: còn lại bao nhiêu phút
+        const remainMin = ORDER_TIMEOUT_MIN - elapsedMin;
+        const remainSec = Math.max(0, Math.round(remainMin * 60));
+        const displayMin = Math.floor(remainSec / 60);
+        const displaySec = String(remainSec % 60).padStart(2, '0');
+        const countdownLabel = remainSec > 0
+          ? `${displayMin}:${displaySec}`
+          : '⛔ Hết giờ';
 
         let timerClass = 'timer-green';
-        if (waitMinutes >= 15) timerClass = 'timer-red';
-        else if (waitMinutes >= 5) timerClass = 'timer-yellow';
+        if (remainMin <= 0)       timerClass = 'timer-red';   // hết giờ
+        else if (remainMin <= 5)  timerClass = 'timer-red';   // <5p còn lại
+        else if (remainMin <= 15) timerClass = 'timer-yellow'; // <15p còn lại
 
         // Order Type Identification
         const isOnline = order.note && order.note.includes('[Online');
@@ -561,8 +808,8 @@
 
         // Status badge
         const statusMap = {
-          pending: { label: '⏳ Chờ xác nhận', cls: 'status-pending' },
-          confirmed: { label: '✅ Đã xác nhận', cls: 'status-confirmed' },
+          pending:   { label: '⏳ Chờ xác nhận', cls: 'status-pending' },
+          confirmed: { label: '✅ Đã xác nhận',  cls: 'status-confirmed' },
           preparing: { label: '🍳 Đang chế biến', cls: 'status-preparing' },
         };
         const statusInfo = statusMap[orderStatus] || { label: orderStatus, cls: '' };
@@ -570,12 +817,11 @@
         // Build HTML for items
         const itemsHtml = order.items.map((item, idx) => {
           return `
-            <div class="item-row" onclick="toggleItemDone(this)">
-              <div class="item-checkbox"></div>
-              <div class="item-qty">${item.quantity}x</div>
+            <div class="item-row" style="cursor:default">
+              <div class="item-qty" style="color:var(--gold)">${item.quantity}x</div>
               <div class="item-details">
-                <div class="item-name">${item.menu_item?.name || 'Món ăn'}</div>
-                ${item.note ? `<div class="item-note">${item.note}</div>` : ''}
+                <div class="item-name" style="font-weight:600">${item.menu_item?.name || 'Món ăn'}</div>
+                ${item.note ? `<div class="item-note" style="color:var(--text-muted);font-size:0.85rem">${item.note}</div>` : ''}
               </div>
             </div>
           `;
@@ -593,7 +839,10 @@
                 </div>
               </div>
               <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
-                <div class="timer-badge">⏱ ${waitMinutes}p</div>
+                ${!isDoneTab
+                  ? `<div class="timer-badge" title="Còn lại trước khi hủy">⏱ ${countdownLabel}</div>`
+                  : `<div class="timer-badge">✅ Đã xong</div>`
+                }
                 ${!isDoneTab ? `<span class="status-badge ${statusInfo.cls}">${statusInfo.label}</span>` : ''}
               </div>
             </div>
@@ -627,9 +876,30 @@
     }
 
     // Global Interactions
-    window.toggleItemDone = function (el) {
-      el.classList.toggle('done');
-    };
+
+    // Auto-cancel đơn quá 30 phút chưa được xác nhận
+    async function checkExpiredOrders() {
+      const now = new Date();
+      let hadCancelled = false;
+      for (const order of [...orders.active]) {
+        if (order.status !== 'pending') continue; // chỉ hủy đơn chưa được xác nhận
+        const orderDate = new Date(order.created_at + (order.created_at.endsWith('Z') ? '' : 'Z'));
+        const elapsed = (now - orderDate) / 60000;
+        if (elapsed >= ORDER_TIMEOUT_MIN) {
+          try {
+            await api.patch(`/orders/${order.id}/status`, { status: 'cancelled' });
+            delayedOrders.delete(order.id);
+            // Xóa ngay khỏi orders.active để grid cập nhật liền
+            orders.active = orders.active.filter(o => o.id !== order.id);
+            showToast(`⛔ Đơn #${String(order.id).padStart(4,'0')} đã bị hủy do quá ${ORDER_TIMEOUT_MIN} phút!`, 'error');
+            hadCancelled = true;
+          } catch(e) {
+            console.warn('Không thể hủy đơn:', e);
+          }
+        }
+      }
+      if (hadCancelled) renderGrid(); // cập nhật grid ngay không đợi refresh
+    }
 
     window.delayOrder = function (id, event) {
       event.stopPropagation();
@@ -666,7 +936,7 @@
           }
           showToast('✅ Đã xác nhận đơn! Nguyên liệu đã được trừ.', 'success');
         } else if (nextStatus === 'served') {
-          // Ẩn card ngay lập tức khi hoàn thành
+          // Ẩn card
           const card = document.getElementById(`order-card-${id}`);
           if (card) card.style.display = 'none';
           delayedOrders.delete(id);
@@ -685,6 +955,19 @@
     // Initialization
     fetchOrders();
     setInterval(fetchOrders, REFRESH_INTERVAL);
+    // Cập nhật countdown mỗi giây + kiểm tra đơn hết hạn mỗi phút
+    setInterval(renderGrid, 1000);
+    setInterval(checkExpiredOrders, 60000);
+
+    // Dọn đơn đã phục vụ khỏi database
+    async function cleanupKitchenDone() {
+      if (!confirm('🗑️ Xóa toàn bộ đơn đã phục vụ (served) khỏi database?\nHành động này không thể hoàn tác!')) return;
+      try {
+        const res = await api.post('/orders/cleanup', { statuses: ['served'] });
+        showToast(res.message || 'Đã dọn dẹp thành công', 'success');
+        fetchOrders();
+      } catch(e) { showToast('❌ Lỗi: ' + e.message, 'error'); }
+    }
 
   </script>
 </body>

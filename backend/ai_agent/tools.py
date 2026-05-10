@@ -3,7 +3,7 @@ AI Agent Tools — các hàm (tools) để AI Agent sử dụng
 Mỗi tool là một Python function kết nối với database để thực hiện nghiệp vụ
 """
 from sqlalchemy.orm import Session
-from models import MenuItem, Category, Table, TableStatus, Reservation, Order, OrderItem, OrderStatus
+from models import MenuItem, Category, Table, TableStatus, Reservation, Order, OrderItem, OrderStatus, CustomerLoyalty, LoyaltyReward, LoyaltyConfig, LoyaltyTransaction
 from datetime import datetime
 
 
@@ -193,3 +193,103 @@ def create_order(db: Session, table_id: int, items: list, customer_name: str = N
         "total": f"{total:,.0f}đ",
         "message": f"Đặt món thành công! Mã đơn hàng #{order.id}. Tổng tiền: {total:,.0f}đ. Bếp sẽ chuẩn bị ngay!"
     }
+
+
+def get_loyalty_info(db: Session, phone: str) -> dict:
+    """Tra cứu thông tin thẻ thành viên (điểm, hạng, lịch sử) theo số điện thoại"""
+    loyalty = db.query(CustomerLoyalty).filter(CustomerLoyalty.phone == phone).first()
+    if not loyalty:
+        return {
+            "success": False,
+            "message": f"Không tìm thấy thẻ thành viên với số điện thoại {phone}. Bạn có thể đăng ký tài khoản để bắt đầu tích điểm!"
+        }
+
+    tier_labels = {
+        "bronze": "🥉 Đồng",
+        "silver": "🥈 Bạc",
+        "gold":   "🥇 Vàng",
+        "vip":    "💎 VIP"
+    }
+    tier_next = {
+        "bronze": ("silver", 500),
+        "silver": ("gold",   2000),
+        "gold":   ("vip",    5000),
+        "vip":    (None,     None)
+    }
+
+    current_tier = loyalty.tier
+    tier_display = tier_labels.get(current_tier, current_tier)
+    next_info = tier_next.get(current_tier, (None, None))
+
+    # Recent 5 transactions
+    recent_txns = db.query(LoyaltyTransaction).filter(
+        LoyaltyTransaction.loyalty_id == loyalty.id
+    ).order_by(LoyaltyTransaction.created_at.desc()).limit(5).all()
+
+    txn_list = []
+    for t in recent_txns:
+        sign = "+" if t.points > 0 else ""
+        txn_list.append({
+            "type": t.type,
+            "points": f"{sign}{t.points}",
+            "description": t.description or "",
+            "date": t.created_at.strftime("%d/%m/%Y")
+        })
+
+    result = {
+        "success": True,
+        "customer_name": loyalty.customer.full_name if loyalty.customer else "Khách hàng",
+        "phone": loyalty.phone,
+        "points_balance": loyalty.points_balance,
+        "lifetime_points": loyalty.lifetime_points,
+        "points_redeemed": loyalty.points_redeemed,
+        "tier": tier_display,
+        "joined_at": loyalty.joined_at.strftime("%d/%m/%Y"),
+        "recent_transactions": txn_list
+    }
+
+    if next_info[0]:
+        next_tier_label = tier_labels.get(next_info[0], next_info[0])
+        points_needed = next_info[1] - loyalty.lifetime_points
+        if points_needed > 0:
+            result["next_tier"] = f"Cần thêm {points_needed} điểm để lên hạng {next_tier_label}"
+        else:
+            result["next_tier"] = f"Đã đủ điều kiện lên hạng {next_tier_label}!"
+    else:
+        result["next_tier"] = "Bạn đang ở hạng cao nhất — VIP 💎!"
+
+    return result
+
+
+def get_loyalty_rewards(db: Session, tier: str = None) -> dict:
+    """Xem danh sách phần thưởng có thể đổi điểm, có thể lọc theo hạng"""
+    q = db.query(LoyaltyReward).filter(LoyaltyReward.is_active == True)
+    rewards = q.order_by(LoyaltyReward.points_required).all()
+
+    if not rewards:
+        return {"success": False, "message": "Hiện chưa có phần thưởng nào khả dụng."}
+
+    tier_order = {"bronze": 1, "silver": 2, "gold": 3, "vip": 4}
+    filter_level = tier_order.get(tier, 0) if tier else 0
+
+    result = []
+    for r in rewards:
+        min_level = tier_order.get(r.min_tier, 1)
+        if filter_level and min_level > filter_level:
+            continue
+        stock_label = "Không giới hạn" if r.stock == -1 else f"Còn {r.stock}"
+        result.append({
+            "id": r.id,
+            "name": f"{r.image_url or ''} {r.name}".strip(),
+            "description": r.description or "",
+            "points_required": r.points_required,
+            "reward_type": r.reward_type,
+            "reward_value": r.reward_value,
+            "min_tier": r.min_tier,
+            "stock": stock_label
+        })
+
+    if not result:
+        return {"success": False, "message": "Không có phần thưởng phù hợp với hạng của bạn."}
+
+    return {"success": True, "rewards": result, "total": len(result)}

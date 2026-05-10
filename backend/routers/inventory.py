@@ -378,3 +378,25 @@ def get_inventory_stats(db: Session = Depends(get_db)):
         "out_of_stock_count": out_of_stock,
         "total_transactions": total_tx,
     }
+
+
+# ─── Cleanup Lịch Sử Giao Dịch ───────────────────────────────────────────────
+
+from pydantic import BaseModel as _BM2
+
+class TxCleanupRequest(_BM2):
+    older_than_days: int = 90   # Xóa giao dịch cũ hơn N ngày
+
+@router.post("/transactions/cleanup")
+def cleanup_transactions(data: TxCleanupRequest, db: Session = Depends(get_db)):
+    """Xóa lịch sử giao dịch kho cũ hơn N ngày để dọn database."""
+    from datetime import timedelta
+    cutoff = datetime.utcnow() - timedelta(days=data.older_than_days)
+    txs = db.query(InventoryTransaction).filter(
+        InventoryTransaction.created_at < cutoff
+    ).all()
+    count = len(txs)
+    for tx in txs:
+        db.delete(tx)
+    db.commit()
+    return {"deleted": count, "message": f"Đã xóa {count} giao dịch cũ hơn {data.older_than_days} ngày"}
