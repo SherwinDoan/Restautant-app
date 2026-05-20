@@ -565,7 +565,7 @@
         ⚠️ Vui lòng điền đúng <strong>nội dung chuyển khoản</strong> để nhà hàng xác nhận thanh toán nhanh nhất.
       </div>
 
-      <button class="qr-close-btn" onclick="closeQRModalDirect()">
+      <button class="qr-close-btn" onclick="processPayment()">
         ✅ Đã Chuyển Khoản Xong
       </button>
     </div>
@@ -794,11 +794,20 @@
     async function processPayment() {
       if (!selectedPaymentMethod) { showToast('Vui lòng chọn phương thức thanh toán', 'error'); return; }
       if (!currentOrder) return;
-      // Disable button to prevent double-submit
+      // Disable buttons to prevent double-submit
       const submitBtn = document.getElementById('pay-confirm-submit');
+      const qrCloseBtn = document.querySelector('.qr-close-btn');
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Đang xử lý...'; }
+      if (qrCloseBtn) { qrCloseBtn.disabled = true; qrCloseBtn.textContent = 'Đang xử lý...'; }
+      
+      const phone = sessionStorage.getItem('customer_phone') || localStorage.getItem('customer_phone') || null;
+
       try {
-        await api.post('/orders/payment', { order_id: currentOrder.id, method: selectedPaymentMethod });
+        await api.post('/orders/payment', { 
+          order_id: currentOrder.id, 
+          method: selectedPaymentMethod,
+          customer_phone: phone
+        });
         closePayConfirmModal();
         closeQRModalDirect();
         showToast('💰 Thanh toán thành công! Cảm ơn bạn!', 'success', 4000);
@@ -806,6 +815,7 @@
       } catch (e) {
         showToast('Lỗi thanh toán: ' + e.message, 'error');
         if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '✅ Đã nhận tiền – Xác nhận'; }
+        if (qrCloseBtn) { qrCloseBtn.disabled = false; qrCloseBtn.textContent = '✅ Đã Chuyển Khoản Xong'; }
       }
     }
 

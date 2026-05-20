@@ -109,6 +109,7 @@ class OrderCreate(BaseModel):
 
 class OrderStatusUpdate(BaseModel):
     status: OrderStatus
+    customer_phone: Optional[str] = None
 
 class OrderItemOut(BaseModel):
     id: int
@@ -140,6 +141,7 @@ class OrderOut(BaseModel):
 class PaymentCreate(BaseModel):
     order_id: int
     method: PaymentMethod
+    customer_phone: Optional[str] = None  # SĐT để tích điểm loyalty (tùy chọn)
 
 class PaymentOut(BaseModel):
     id: int

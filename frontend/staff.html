@@ -1191,9 +1191,11 @@
     }
 
     async function doStaffPay(orderId, total, method, btn) {
-      if (!confirm(`Xác nhận thanh toán ${formatPrice(total)} bằng ${method === 'cash' ? 'tiền mặt' : 'thẻ'}?`)) return;
+      const input = prompt(`Xác nhận thanh toán ${formatPrice(total)} bằng ${method === 'cash' ? 'tiền mặt' : 'thẻ'}.\nNhập số điện thoại khách hàng để tích điểm loyalty (để trống nếu không tích điểm):`, "");
+      if (input === null) return; // Hủy nếu bấm Cancel
+      const phone = input.trim() || null;
       try {
-        await api.post('/orders/payment', { order_id: orderId, method });
+        await api.post('/orders/payment', { order_id: orderId, method, customer_phone: phone });
         showToast('💰 Thanh toán thành công!', 'success', 3000);
         loadStaffOrders();
       } catch (e) {
@@ -1225,8 +1227,11 @@
 
     async function confirmStaffPayment(method) {
       if (!staffPayingOrderId) return;
+      const input = prompt(`Xác nhận đã nhận chuyển khoản ${formatPrice(staffPayingOrderTotal)}.\nNhập số điện thoại khách hàng để tích điểm loyalty (để trống nếu không tích điểm):`, "");
+      if (input === null) return; // Hủy nếu bấm Cancel
+      const phone = input.trim() || null;
       try {
-        await api.post('/orders/payment', { order_id: staffPayingOrderId, method: 'transfer' });
+        await api.post('/orders/payment', { order_id: staffPayingOrderId, method: 'transfer', customer_phone: phone });
         showToast('💰 Xác nhận thanh toán chuyển khoản thành công!', 'success', 3000);
         closeStaffQR();
         loadStaffOrders();

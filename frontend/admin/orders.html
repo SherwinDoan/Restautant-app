@@ -444,8 +444,17 @@
 
     async function updateStatus(status) {
       if (!currentOrderId) return;
+      let phone = null;
+      if (status === 'paid') {
+        const input = prompt("Nhập số điện thoại khách hàng để tích điểm loyalty (để trống nếu khách vãng lai không tích điểm):", "");
+        if (input === null) return; // Hủy thao tác nếu bấm Cancel
+        phone = input.trim() || null;
+      }
       try {
-        await api.patch('/orders/'+currentOrderId+'/status', {status});
+        await api.patch('/orders/'+currentOrderId+'/status', {
+          status,
+          customer_phone: phone
+        });
         showToast('Cap nhat thanh cong','success');
         closeModal(); loadOrders();
       } catch(e) { showToast('Loi: '+e.message,'error'); }

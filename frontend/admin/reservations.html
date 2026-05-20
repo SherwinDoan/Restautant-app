@@ -86,6 +86,7 @@
 
     function goToPendingReservations() {
       document.getElementById('status-filter').value = 'pending';
+      document.getElementById('date-filter').value = '';   // ← xóa date filter để thấy đặt bàn từ AI (mọi ngày)
       document.getElementById('new-res-banner').style.display = 'none';
       loadReservations();
     }
@@ -142,7 +143,7 @@
 
     async function pollNewReservations() {
       try {
-        // Chỉ quét đơn chờ xác nhận của TẤT CẢ các ngày để không bỏ lót
+        // Quét TẤT CẢ các ngày để không bỏ sót đặt bàn từ AI (có thể ngày tương lai)
         const pending = await api.get('/reservations?status=pending');
         const newOnes = pending.filter(r => !knownResIds.has(r.id));
         
@@ -155,11 +156,20 @@
           document.title = `(⚠️${count} đặt bàn mới) Quan Ly Dat Ban`;
           showToast(`🔔 Có ${count} đặt bàn mới đang chờ xác nhận!`, 'error', 5000);
           setTimeout(() => { banner.style.display = 'none'; }, 10000);
+
+          // Nếu đang xem tab pending hoặc tất cả → xóa date filter rồi refresh
+          // để đặt bàn AI (ngày tương lai) cũng hiện ra ngay
+          const currentStatus = document.getElementById('status-filter').value;
+          if (currentStatus === '' || currentStatus === 'pending') {
+            document.getElementById('date-filter').value = '';
+            loadReservations();
+          }
         }
         
         pending.forEach(r => knownResIds.add(r.id));
         isFirstLoad = false;
         
+        // Refresh bảng bình thường (giữ filter hiện tại)
         const currentStatus = document.getElementById('status-filter').value;
         if (currentStatus === '' || currentStatus === 'pending') {
           loadReservations();

@@ -7,17 +7,6 @@ from schemas import OrderCreate, OrderStatusUpdate, OrderOut, PaymentCreate, Pay
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
-# Lazy import để tránh circular import
-def _award_points(order, db):
-    """Cộng điểm loyalty — chỉ cộng 1 lần duy nhất mỗi đơn (đã có cở kiểm tra trong loyalty router)"""
-    try:
-        from routers.loyalty import award_points_for_order
-        if order.customer_phone:
-            award_points_for_order(order.id, order.customer_phone, order.total, db)
-    except Exception as e:
-        import logging
-        logging.warning(f"[Loyalty] Không thể cộng điểm cho đơn #{order.id}: {e}")
-
 
 @router.post("", response_model=OrderOut)
 def create_order(data: OrderCreate, db: Session = Depends(get_db)):
@@ -105,6 +94,15 @@ def update_order_status(order_id: int, data: OrderStatusUpdate, db: Session = De
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
 
     old_status = order.status  # Lưu trạng thái cũ để kiểm tra duplicate
+
+    # Lưu lại thông tin cần dùng TRƯỚC khi commit (tránh stale object)
+    order_customer_phone = (data.customer_phone or "").strip() or order.customer_phone
+    order_total = order.total
+
+    # Nếu được cung cấp SĐT, lưu vào đơn hàng nếu chưa có
+    if data.customer_phone and not order.customer_phone:
+        order.customer_phone = data.customer_phone.strip()
+
     order.status = data.status
     order.updated_at = datetime.utcnow()
 
@@ -138,9 +136,16 @@ def update_order_status(order_id: int, data: OrderStatusUpdate, db: Session = De
                 logging.warning(f"[Inventory] Không thể xuất kho cho đơn #{order.id}: {e}")
 
     # Cộng điểm loyalty khi admin xác nhận thanh toán
-    # Chỉ cộng khi trạng thái Vừa chuyển sang paid (tránh cộng lại nếu bấm nhiều lần)
+    # Chỉ cộng khi trạng thái vừa chuyển sang paid (tránh cộng lại nếu bấm nhiều lần)
+    # Dùng thông tin đã lưu trước để tránh stale object sau commit
     if data.status == OrderStatus.paid and old_status != OrderStatus.paid:
-        _award_points(order, db)
+        try:
+            from routers.loyalty import award_points_for_order
+            if order_customer_phone:
+                award_points_for_order(order_id, order_customer_phone, order_total, db)
+        except Exception as e:
+            import logging
+            logging.warning(f"[Loyalty] Không thể cộng điểm cho đơn #{order_id}: {e}")
 
     return order
 
@@ -152,6 +157,16 @@ def create_payment(data: PaymentCreate, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Không tìm thấy đơn hàng")
     if order.payment:
         raise HTTPException(status_code=400, detail="Đơn hàng đã thanh toán")
+
+    # Lưu lại thông tin cần dùng TRƯỚC khi commit (tránh stale object)
+    order_id = order.id
+    order_total = order.total
+    # Ưu tiên: SĐT từ request (nhập tại quầy) > SĐT từ order (đặt qua app)
+    customer_phone = (data.customer_phone or "").strip() or order.customer_phone
+
+    # Nếu staff cung cấp SĐT tại quầy, cập nhật vào order để lưu lại
+    if data.customer_phone and not order.customer_phone:
+        order.customer_phone = data.customer_phone.strip()
 
     payment = Payment(order_id=data.order_id, method=data.method, amount=order.total)
     order.status = OrderStatus.paid
@@ -173,8 +188,14 @@ def create_payment(data: PaymentCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(payment)
 
-    # Tích điểm loyalty cho khách hàng có tài khoản
-    _award_points(order, db)
+    # Tích điểm loyalty — dùng SĐT đã xác định ở trên
+    try:
+        from routers.loyalty import award_points_for_order
+        if customer_phone:
+            award_points_for_order(order_id, customer_phone, order_total, db)
+    except Exception as e:
+        import logging
+        logging.warning(f"[Loyalty] Không thể cộng điểm cho đơn #{order_id} (method: {data.method}): {e}")
 
     return payment
 

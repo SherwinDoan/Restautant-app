@@ -603,7 +603,8 @@
       const orderType = document.getElementById('order-type').value;
       let tableId = null;
       let finalName = '';
-      let finalPhone = localStorage.getItem('customer_phone') || null;
+      // Kiểm tra cả sessionStorage (đăng nhập hiện tại) và localStorage (fallback)
+      let finalPhone = sessionStorage.getItem('customer_phone') || localStorage.getItem('customer_phone') || null;
       let finalNote = document.getElementById('order-note').value.trim();
 
       if (orderType === 'dine-in') {
@@ -631,7 +632,7 @@
       }
 
       // Lấy thông tin khách nếu đã đăng nhập (để tích điểm loyalty)
-      const customerName = localStorage.getItem('customer_name');
+      const customerName = sessionStorage.getItem('customer_name') || localStorage.getItem('customer_name');
       if (!finalName) finalName = customerName || 'Khách vãng lai';
 
       try {

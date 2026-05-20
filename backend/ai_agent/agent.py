@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ai_agent import tools
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-flash-lite-latest"
 GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
 
 SYSTEM_PROMPT = """Bạn là **Aria** — trợ lý AI thông minh của nhà hàng Golden Lotus. Nhiệm vụ:
@@ -184,17 +184,38 @@ def _call_gemini(contents: list) -> dict:
         },
         "generation_config": {
             "temperature": 0.7,
-            "max_output_tokens": 1024
+            "max_output_tokens": 1024,
+            "thinking_config": {             # ← tắt thinking mode để phản hồi nhanh
+                "thinking_budget": 0
+            }
         }
     }
     resp = requests.post(
         GEMINI_URL,
         params={"key": GEMINI_API_KEY},
         json=payload,
-        timeout=30
+        timeout=45                           # ← tăng timeout tránh lỗi khi gọi nhiều tool
     )
     resp.raise_for_status()
     return resp.json()
+
+
+def _strip_thinking(parts: list) -> list:
+    """Loại bỏ thoughtSignature khỏi các text part, nhưng GIỮ NGUYÊN
+    các functionCall part (kể cả thoughtSignature) vì Gemini lite model
+    bắt buộc cần thoughtSignature khi gọi tool."""
+    cleaned = []
+    for p in parts:
+        if "functionCall" in p:
+            # Giữ nguyên toàn bộ part chứa functionCall (bao gồm thoughtSignature)
+            cleaned.append(p)
+        elif "functionResponse" in p:
+            cleaned.append(p)
+        elif "text" in p:
+            # Chỉ lấy text, bỏ thoughtSignature
+            cleaned.append({"text": p["text"]})
+        # Bỏ qua part chỉ có thoughtSignature, không có gì khác
+    return cleaned if cleaned else parts  # fallback: giữ nguyên nếu lọc ra rỗng
 
 
 def chat(user_message: str, session_id: str, db: Session) -> str:
@@ -215,12 +236,15 @@ def chat(user_message: str, session_id: str, db: Session) -> str:
             response = _call_gemini(history)
             candidate = response.get("candidates", [{}])[0]
             content = candidate.get("content", {})
-            parts = content.get("parts", [])
+            raw_parts = content.get("parts", [])
 
-            if not parts:
+            if not raw_parts:
                 break
 
-            # Add model response to history
+            # Lọc bỏ thoughtSignature trước khi lưu history
+            parts = _strip_thinking(raw_parts)
+
+            # Add model response to history (đã lọc sạch)
             history.append({"role": "model", "parts": parts})
 
             # Check if there are function calls
@@ -254,15 +278,26 @@ def chat(user_message: str, session_id: str, db: Session) -> str:
         chat_sessions[session_id] = history[-20:]
         return "Tôi đã xử lý yêu cầu của bạn. Bạn cần thêm thông tin gì không?"
 
-    except requests.Timeout:
+    except requests.exceptions.Timeout:
         return "⏱️ AI đang bận, vui lòng thử lại sau giây lát."
-    except requests.HTTPError as e:
-        status = e.response.status_code if e.response else 0
+    except requests.exceptions.HTTPError as e:
+        status = e.response.status_code if e.response is not None else 0
         if status == 429:
             return "⚠️ AI đang quá tải, vui lòng thử lại sau 1 phút."
-        return f"❌ Lỗi kết nối AI ({status}). Vui lòng thử lại."
+        if status == 400 and e.response is not None:
+            try:
+                err_data = e.response.json()
+                msg = err_data.get("error", {}).get("message", "")
+                return f"❌ Lỗi dữ liệu AI: {msg}"
+            except:
+                pass
+        return f"❌ Lỗi AI ({status}): {e.response.text[:50] if e.response is not None else str(e)}"
+    except requests.exceptions.ConnectionError:
+        return "❌ Không thể kết nối tới máy chủ AI (Lỗi mạng hoặc DNS)."
+    except requests.exceptions.RequestException as e:
+        return f"❌ Lỗi kết nối AI: {str(e)[:100]}"
     except Exception as e:
-        return f"❌ Đã xảy ra lỗi: {str(e)[:100]}"
+        return f"❌ Đã xảy ra lỗi hệ thống: {str(e)[:100]}"
 
 
 def clear_session(session_id: str):

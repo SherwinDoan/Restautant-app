@@ -417,15 +417,29 @@ def loyalty_dashboard(db: Session = Depends(get_db)):
 
 def award_points_for_order(order_id: int, customer_phone: str, order_total: float, db: Session):
     """Gọi từ orders router khi đơn thanh toán xong"""
+    import logging
+    logger = logging.getLogger(__name__)
+
+    logger.info(f"[Loyalty] Bắt đầu tích điểm: đơn #{order_id}, phone={customer_phone!r}, total={order_total}")
+
+    if not customer_phone:
+        logger.warning(f"[Loyalty] Bỏ qua đơn #{order_id}: customer_phone rỗng")
+        return
+
     cfg = get_config(db)
     points = math.floor(order_total / cfg.spend_per_point)
+    logger.info(f"[Loyalty] Tính điểm: {order_total} / {cfg.spend_per_point} = {points} điểm")
+
     if points <= 0:
+        logger.warning(f"[Loyalty] Bỏ qua đơn #{order_id}: điểm tính được = 0")
         return
 
     customer = db.query(Customer).filter(Customer.phone == customer_phone).first()
     if not customer:
+        logger.warning(f"[Loyalty] Bỏ qua đơn #{order_id}: không tìm thấy khách hàng với phone={customer_phone!r}")
         return  # Không có tài khoản → bỏ qua
 
+    logger.info(f"[Loyalty] Tìm thấy khách hàng: {customer.full_name} (id={customer.id})")
     loyalty = get_or_create_loyalty(customer.id, customer_phone, db)
 
     # ✔ Kiểm tra tránh cộng điểm trùng: đơn này đã được cộng rồi thì bỏ qua
@@ -435,7 +449,9 @@ def award_points_for_order(order_id: int, customer_phone: str, order_total: floa
         LoyaltyTransaction.type == "earn",
     ).first()
     if already_awarded:
+        logger.info(f"[Loyalty] Bỏ qua đơn #{order_id}: đã cộng điểm trước đó (tx_id={already_awarded.id})")
         return  # Đã cộng điểm cho đơn này rồi
+
     loyalty.points_balance += points
     loyalty.lifetime_points += points
 
@@ -453,6 +469,11 @@ def award_points_for_order(order_id: int, customer_phone: str, order_total: floa
     )
     db.add(tx)
     db.commit()
+
+    if new_tier != old_tier:
+        logger.info(f"[Loyalty] ✅ Cộng {points} điểm thành công cho {customer.full_name}. Nâng hạng: {old_tier} → {new_tier}")
+    else:
+        logger.info(f"[Loyalty] ✅ Cộng {points} điểm thành công cho {customer.full_name}. Hạng: {new_tier}. Số dư: {loyalty.points_balance}")
 
     return {
         "points_earned": points,

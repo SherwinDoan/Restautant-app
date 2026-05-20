@@ -3,7 +3,7 @@ AI Agent Tools — các hàm (tools) để AI Agent sử dụng
 Mỗi tool là một Python function kết nối với database để thực hiện nghiệp vụ
 """
 from sqlalchemy.orm import Session
-from models import MenuItem, Category, Table, TableStatus, Reservation, Order, OrderItem, OrderStatus, CustomerLoyalty, LoyaltyReward, LoyaltyConfig, LoyaltyTransaction
+from models import MenuItem, Category, Table, TableStatus, Reservation, ReservationStatus, Order, OrderItem, OrderStatus, CustomerLoyalty, LoyaltyReward, LoyaltyConfig, LoyaltyTransaction
 from datetime import datetime
 
 
@@ -91,7 +91,8 @@ def create_reservation(db: Session, customer_name: str, customer_phone: str,
         guests=guests,
         date=date,
         time=time,
-        note=note
+        note=note,
+        status=ReservationStatus.pending   # ← explicit để admin filter thấy ngay
     )
     db.add(reservation)
 
