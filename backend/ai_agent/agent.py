@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ai_agent import tools
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = "gemini-flash-lite-latest"
+GEMINI_MODEL = "gemini-3.5-flash"
 GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
 
 SYSTEM_PROMPT = """Bạn là **Aria** — trợ lý AI thông minh của nhà hàng Golden Lotus. Nhiệm vụ:
