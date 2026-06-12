@@ -1,13 +1,10 @@
-"""
-FastAPI Main Application — Hệ thống Quản lý Nhà hàng Thông minh
-Khởi động: uvicorn main:app --reload --port 8000
-"""
+
 import os
 import logging
 from dotenv import load_dotenv
 load_dotenv()
 
-# Cấu hình logging để thấy log từ loyalty và các router
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",

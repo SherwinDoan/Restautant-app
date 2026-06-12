@@ -135,9 +135,7 @@ def update_order_status(order_id: int, data: OrderStatusUpdate, db: Session = De
                 import logging
                 logging.warning(f"[Inventory] Không thể xuất kho cho đơn #{order.id}: {e}")
 
-    # Cộng điểm loyalty khi admin xác nhận thanh toán
-    # Chỉ cộng khi trạng thái vừa chuyển sang paid (tránh cộng lại nếu bấm nhiều lần)
-    # Dùng thông tin đã lưu trước để tránh stale object sau commit
+   
     if data.status == OrderStatus.paid and old_status != OrderStatus.paid:
         try:
             from routers.loyalty import award_points_for_order

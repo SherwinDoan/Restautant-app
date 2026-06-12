@@ -469,19 +469,22 @@
   </div>
 
   <!-- Cancel Order Confirmation Modal -->
-  <div class="qr-modal-overlay" id="cancel-modal" onclick="if(event.target===this)closeCancelModal()" style="z-index:3200">
+  <div class="qr-modal-overlay" id="cancel-modal" onclick="if(event.target===this)closeCancelModal()"
+    style="z-index:3200">
     <div class="qr-modal" style="max-width:360px">
       <div style="font-size:2.5rem;margin-bottom:12px">❌</div>
       <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:6px;color:#ff6b6b">Xác nhận hủy đơn?</h3>
       <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:20px;line-height:1.6">
         Bạn chắc chắn muốn hủy đơn này? Sau khi hủy, đơn hàng sẽ <strong>không thể khôi phục</strong>.
       </p>
-      <div style="background:rgba(255,107,107,0.07);border:1px solid rgba(255,107,107,0.25);border-radius:14px;padding:16px 18px;margin-bottom:20px">
+      <div
+        style="background:rgba(255,107,107,0.07);border:1px solid rgba(255,107,107,0.25);border-radius:14px;padding:16px 18px;margin-bottom:20px">
         <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:4px">Đơn hàng</div>
         <div style="font-size:1.3rem;font-weight:800;color:#ff6b6b" id="cancel-order-title">—</div>
         <div style="font-size:.82rem;color:var(--text-muted);margin-top:4px" id="cancel-order-info"></div>
       </div>
-      <div style="background:rgba(255,209,102,0.08);border:1px solid rgba(255,209,102,0.2);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:.78rem;color:#ffd166;line-height:1.5">
+      <div
+        style="background:rgba(255,209,102,0.08);border:1px solid rgba(255,209,102,0.2);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:.78rem;color:#ffd166;line-height:1.5">
         ⚠️ Chỉ đơn ở trạng thái <strong>Chờ xác nhận</strong> mới có thể hủy.
       </div>
       <div style="display:flex;gap:10px">
@@ -496,17 +499,22 @@
   </div>
 
   <!-- Cash / Card Confirmation Modal -->
-  <div class="qr-modal-overlay" id="pay-confirm-modal" onclick="if(event.target===this)closePayConfirmModal()" style="z-index:3100">
+  <div class="qr-modal-overlay" id="pay-confirm-modal" onclick="if(event.target===this)closePayConfirmModal()"
+    style="z-index:3100">
     <div class="qr-modal" style="max-width:360px">
       <div style="font-size:2.5rem;margin-bottom:12px" id="pay-confirm-icon">💵</div>
-      <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:6px" id="pay-confirm-title">Xác nhận thanh toán tiền mặt</h3>
-      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:20px">Vui lòng xác nhận khách hàng đã thanh toán đủ số tiền bên dưới.</p>
-      <div style="background:rgba(240,168,48,0.08);border:1px solid rgba(240,168,48,0.25);border-radius:14px;padding:18px 20px;margin-bottom:20px">
+      <h3 style="font-size:1.1rem;font-weight:700;margin-bottom:6px" id="pay-confirm-title">Xác nhận thanh toán tiền mặt
+      </h3>
+      <p style="font-size:.85rem;color:var(--text-muted);margin-bottom:20px">Vui lòng xác nhận khách hàng đã thanh toán
+        đủ số tiền bên dưới.</p>
+      <div
+        style="background:rgba(240,168,48,0.08);border:1px solid rgba(240,168,48,0.25);border-radius:14px;padding:18px 20px;margin-bottom:20px">
         <div style="font-size:.8rem;color:var(--text-muted);margin-bottom:4px">Số tiền cần thu</div>
         <div style="font-size:1.8rem;font-weight:800;color:var(--gold)" id="pay-confirm-amount">—</div>
         <div style="font-size:.78rem;color:var(--text-muted);margin-top:6px" id="pay-confirm-order"></div>
       </div>
-      <div style="background:rgba(255,107,107,0.06);border:1px solid rgba(255,107,107,0.2);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:.78rem;color:#ff9999;line-height:1.5">
+      <div
+        style="background:rgba(255,107,107,0.06);border:1px solid rgba(255,107,107,0.2);border-radius:10px;padding:10px 14px;margin-bottom:20px;font-size:.78rem;color:#ff9999;line-height:1.5">
         ⚠️ Hành động này <strong>không thể hoàn tác</strong>. Chỉ xác nhận khi đã nhận tiền thực tế.
       </div>
       <div style="display:flex;gap:10px">
@@ -712,7 +720,7 @@
         `Xác nhận thanh toán ${METHOD_LABEL[selectedPaymentMethod]}`;
       document.getElementById('pay-confirm-amount').textContent = formatPrice(currentOrder.total);
       document.getElementById('pay-confirm-order').textContent =
-        `Đơn #${String(currentOrder.id).padStart(4,'0')} · ${currentOrder.customer_name || 'Khách vãng lai'}`;
+        `Đơn #${String(currentOrder.id).padStart(4, '0')} · ${currentOrder.customer_name || 'Khách vãng lai'}`;
       document.getElementById('pay-confirm-modal').classList.add('active');
       document.body.style.overflow = 'hidden';
     }
@@ -799,12 +807,12 @@
       const qrCloseBtn = document.querySelector('.qr-close-btn');
       if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Đang xử lý...'; }
       if (qrCloseBtn) { qrCloseBtn.disabled = true; qrCloseBtn.textContent = 'Đang xử lý...'; }
-      
+
       const phone = sessionStorage.getItem('customer_phone') || localStorage.getItem('customer_phone') || null;
 
       try {
-        await api.post('/orders/payment', { 
-          order_id: currentOrder.id, 
+        await api.post('/orders/payment', {
+          order_id: currentOrder.id,
           method: selectedPaymentMethod,
           customer_phone: phone
         });
@@ -825,7 +833,7 @@
         showToast('Chỉ có thể hủy đơn khi đang chờ xác nhận.', 'error');
         return;
       }
-      document.getElementById('cancel-order-title').textContent = `Đơn #${String(currentOrder.id).padStart(4,'0')}`;
+      document.getElementById('cancel-order-title').textContent = `Đơn #${String(currentOrder.id).padStart(4, '0')}`;
       document.getElementById('cancel-order-info').textContent = `${currentOrder.items.length} món · ${formatPrice(currentOrder.total)}`;
       document.getElementById('cancel-modal').classList.add('active');
       document.body.style.overflow = 'hidden';

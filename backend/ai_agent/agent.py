@@ -1,15 +1,16 @@
 """
 AI Agent sử dụng Google Gemini via REST API (tương thích mọi Python version)
-Model: gemini-2.5-flash (model mới nhất, hoạt động với Gemini API key)
+Model: gemini-2.5-flash-lite
 """
 import os
 import json
+import time
 import requests
 from sqlalchemy.orm import Session
 from ai_agent import tools
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = "gemini-3.5-flash"
+GEMINI_API_KEY = os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = "gemini-flash-lite-latest"
 GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
 
 SYSTEM_PROMPT = """Bạn là **Aria** — trợ lý AI thông minh của nhà hàng Golden Lotus. Nhiệm vụ:
@@ -23,7 +24,7 @@ SYSTEM_PROMPT = """Bạn là **Aria** — trợ lý AI thông minh của nhà h�
 Hạng thành viên: 🥉 Đồng (0 điểm) → 🥈 Bạc (500 điểm) → 🥇 Vàng (2000 điểm) → 💎 VIP (5000 điểm)
 Tích điểm: mỗi 10.000đ chi tiêu = 1 điểm
 
-Phong cách: Thân thiện, vui vᮣ, chuyên nghiệp. Sử dụng tiếng Việt tự nhiên.
+Phong cách: Thân thiện, vui vẻ, chuyên nghiệp. Sử dụng tiếng Việt tự nhiên.
 Khi cần thông tin để đặt bàn hoặc tạo đơn, hỏi từng bước một.
 Luôn xác nhận trước khi đặt bàn hoặc tạo đơn hàng.
 Định dạng giá: "150.000đ" hoặc "150k".
@@ -171,8 +172,11 @@ def call_tool(tool_name: str, tool_args: dict, db: Session) -> str:
         return json.dumps({"error": str(e)}, ensure_ascii=False)
 
 
-def _call_gemini(contents: list) -> dict:
-    """Call Gemini REST API with function calling support"""
+def _call_gemini(contents: list, _retry: int = 0) -> dict:
+    """Call Gemini REST API with function calling support.
+    Tự động retry tối đa 3 lần khi gặp lỗi 429 (rate limit),
+    với exponential backoff: 5s → 15s → 30s.
+    """
     payload = {
         "system_instruction": {
             "parts": [{"text": SYSTEM_PROMPT}]
@@ -185,7 +189,7 @@ def _call_gemini(contents: list) -> dict:
         "generation_config": {
             "temperature": 0.7,
             "max_output_tokens": 1024,
-            "thinking_config": {             # ← tắt thinking mode để phản hồi nhanh
+            "thinking_config": {
                 "thinking_budget": 0
             }
         }
@@ -194,8 +198,20 @@ def _call_gemini(contents: list) -> dict:
         GEMINI_URL,
         params={"key": GEMINI_API_KEY},
         json=payload,
-        timeout=45                           # ← tăng timeout tránh lỗi khi gọi nhiều tool
+        timeout=45
     )
+
+    # Retry on 429 rate limit with exponential backoff
+    if resp.status_code == 429 and _retry < 3:
+        wait_seconds = [5, 15, 30][_retry]
+        time.sleep(wait_seconds)
+        return _call_gemini(contents, _retry + 1)
+
+    # Retry on 503 Service Unavailable
+    if resp.status_code == 503 and _retry < 2:
+        time.sleep(5)
+        return _call_gemini(contents, _retry + 1)
+
     resp.raise_for_status()
     return resp.json()
 
@@ -224,22 +240,26 @@ def chat(user_message: str, session_id: str, db: Session) -> str:
         return "❌ AI chưa được cấu hình. Vui lòng liên hệ quản lý nhà hàng."
 
     # Build conversation history
-    history = chat_sessions.get(session_id, [])
+    history = chat_sessions.get(session_id, [])[:]
     history.append({
         "role": "user",
         "parts": [{"text": user_message}]
     })
 
     try:
-        # Agentic loop — handle function calls
-        for _ in range(5):  # max 5 tool call iterations
+        # Agentic loop — handle function calls, max 6 iterations
+        for iteration in range(6):
             response = _call_gemini(history)
             candidate = response.get("candidates", [{}])[0]
             content = candidate.get("content", {})
             raw_parts = content.get("parts", [])
 
             if not raw_parts:
-                break
+                # Gemini trả về empty parts sau khi xử lý tool result.
+                # Đây là hành vi bình thường của model Lite — tiếp tục vòng lặp
+                # để model tự sinh ra câu trả lời cuối cùng ở iteration tiếp theo.
+                history.append({"role": "model", "parts": [{"text": ""}]})
+                continue
 
             # Lọc bỏ thoughtSignature trước khi lưu history
             parts = _strip_thinking(raw_parts)
@@ -253,8 +273,8 @@ def chat(user_message: str, session_id: str, db: Session) -> str:
                 # No more function calls — get final text
                 text_parts = [p.get("text", "") for p in parts if "text" in p]
                 final_text = "".join(text_parts).strip()
-                # Save history (keep last 20 messages)
-                chat_sessions[session_id] = history[-20:]
+                # Save history (keep last 10 messages to reduce token load)
+                chat_sessions[session_id] = history[-10:]
                 return final_text or "Xin lỗi, tôi chưa hiểu yêu cầu. Bạn có thể nói rõ hơn không?"
 
             # Execute all function calls
@@ -264,26 +284,28 @@ def chat(user_message: str, session_id: str, db: Session) -> str:
                 fn_name = fn["name"]
                 fn_args = fn.get("args", {})
                 result = call_tool(fn_name, fn_args, db)
+                # Truncate large tool results to reduce token usage in history
+                result_truncated = result if len(result) <= 1500 else result[:1500] + "..."
                 tool_results.append({
                     "functionResponse": {
                         "name": fn_name,
-                        "response": {"result": result}
+                        "response": {"result": result_truncated}
                     }
                 })
 
             # Add tool results to history and continue loop
             history.append({"role": "user", "parts": tool_results})
 
-        # Fallback if loop exits without text
-        chat_sessions[session_id] = history[-20:]
-        return "Tôi đã xử lý yêu cầu của bạn. Bạn cần thêm thông tin gì không?"
+        # Fallback nếu loop hết vòng mà không có câu trả lời
+        chat_sessions[session_id] = history[-10:]
+        return "Xin lỗi, tôi cần thêm thời gian để xử lý yêu cầu này. Bạn có thể thử lại không?"
 
     except requests.exceptions.Timeout:
         return "⏱️ AI đang bận, vui lòng thử lại sau giây lát."
     except requests.exceptions.HTTPError as e:
         status = e.response.status_code if e.response is not None else 0
         if status == 429:
-            return "⚠️ AI đang quá tải, vui lòng thử lại sau 1 phút."
+            return "⚠️ AI đang quá tải (đã thử lại 3 lần). Vui lòng thử lại sau vài phút hoặc liên hệ quản lý nhà hàng."
         if status == 400 and e.response is not None:
             try:
                 err_data = e.response.json()
@@ -291,7 +313,7 @@ def chat(user_message: str, session_id: str, db: Session) -> str:
                 return f"❌ Lỗi dữ liệu AI: {msg}"
             except:
                 pass
-        return f"❌ Lỗi AI ({status}): {e.response.text[:50] if e.response is not None else str(e)}"
+        return f"❌ Lỗi AI ({status}): {e.response.text[:100] if e.response is not None else str(e)}"
     except requests.exceptions.ConnectionError:
         return "❌ Không thể kết nối tới máy chủ AI (Lỗi mạng hoặc DNS)."
     except requests.exceptions.RequestException as e:
